@@ -1,0 +1,202 @@
+import { builtinNames, builtins } from "../runtime/builtins"
+import type {
+  Definition,
+  Expression,
+  FunctionDefinition,
+  Pattern,
+  Program,
+  ValueDefinition,
+} from "./ast"
+import { isConstructorName } from "./ast"
+import { parseProgram } from "./parse"
+
+export function compile(source: string) {
+  return compileProgram(parseProgram(source))
+}
+
+export function compileProgram(program: Program) {
+  const lines = ["return ((runtime) => {"]
+
+  for (const definition of program.definitions) {
+    lines.push(compileDefinition(definition))
+  }
+
+  const exports = program.definitions
+    .map((definition) => `${definition.name}: ${mangle(definition.name)}`)
+    .join(", ")
+  lines.push(`return { ${exports} };`)
+  lines.push("});")
+
+  return lines.join("\n")
+}
+
+export function evaluate(source: string) {
+  return evaluateFactory(compile(source))
+}
+
+export function evaluateFactory(
+  factorySource: string,
+  runtime: typeof builtins = builtins,
+) {
+  const factory = new Function(factorySource)() as (
+    runtime: typeof builtins,
+  ) => Record<string, unknown>
+  return factory(runtime)
+}
+
+// User names are prefixed with "_" in the generated JavaScript so they can
+// never collide with reserved words or the generated "runtime" and "$n" names.
+function mangle(name: string) {
+  return `_${name}`
+}
+
+function compileDefinition(definition: Definition) {
+  if (definition.kind === "value") {
+    return compileValueDefinition(definition)
+  }
+
+  return compileFunctionDefinition(definition)
+}
+
+function compileValueDefinition(definition: ValueDefinition) {
+  return `const ${mangle(definition.name)} = ${compileExpression(definition.body)};`
+}
+
+function compileFunctionDefinition(definition: FunctionDefinition) {
+  const arity = definition.clauses[0]?.patterns.length ?? 0
+  const args = Array.from({ length: arity }, (_, index) => `$${index}`)
+  const lines = [`function ${mangle(definition.name)}(${args.join(", ")}) {`]
+
+  for (const clause of definition.clauses) {
+    const checks: string[] = []
+    const bindings: string[] = []
+
+    clause.patterns.forEach((pattern, index) => {
+      const compiled = compilePattern(pattern, args[index]!)
+      checks.push(...compiled.checks)
+      bindings.push(...compiled.bindings)
+    })
+
+    lines.push(`if (${checks.length === 0 ? "true" : checks.join(" && ")}) {`)
+    lines.push(...bindings)
+    lines.push(`return ${compileExpression(clause.body)};`)
+    lines.push("}")
+  }
+
+  lines.push(
+    `runtime.noMatch(${JSON.stringify(definition.name)}, [${args.join(", ")}]);`,
+  )
+  lines.push("}")
+  return lines.join("\n")
+}
+
+export function compileExpression(expression: Expression): string {
+  switch (expression.kind) {
+    case "name":
+      if (builtinNames.has(expression.name)) {
+        return `runtime.${expression.name}`
+      }
+      if (isConstructorName(expression.name)) {
+        return `runtime.ctor(${JSON.stringify(expression.name)})`
+      }
+      return mangle(expression.name)
+    case "number":
+      return String(expression.value)
+    case "string":
+      return JSON.stringify(expression.value)
+    case "boolean":
+      return expression.value ? "true" : "false"
+    case "negate":
+      return `(-${compileExpression(expression.operand)})`
+    case "call":
+      return compileCall(expression)
+    case "binary":
+      return `(${compileExpression(expression.left)} ${compileOperator(expression.operator)} ${compileExpression(expression.right)})`
+    case "if":
+      return `(${compileExpression(expression.condition)} ? ${compileExpression(expression.thenBranch)} : ${compileExpression(expression.elseBranch)})`
+    case "record":
+      return `({${compileFields(expression.fields)}})`
+    case "update":
+      return `({...${mangle(expression.base)}, ${compileFields(expression.fields)}})`
+    case "field":
+      return `(${compileExpression(expression.target)}).${expression.name}`
+    case "sequence":
+      return `[${expression.items.map(compileExpression).join(", ")}]`
+  }
+}
+
+function compileFields(fields: { name: string; value: Expression }[]) {
+  return fields
+    .map(
+      (field) =>
+        `${JSON.stringify(field.name)}: ${compileExpression(field.value)}`,
+    )
+    .join(", ")
+}
+
+function compileCall(expression: Extract<Expression, { kind: "call" }>) {
+  const { callee, args } = expression
+
+  if (callee.kind === "name" && isConstructorName(callee.name)) {
+    const rest =
+      args.length === 0 ? "" : `, ${args.map(compileExpression).join(", ")}`
+    return `runtime.ctor(${JSON.stringify(callee.name)}${rest})`
+  }
+
+  return `${compileExpression(callee)}(${args.map(compileExpression).join(", ")})`
+}
+
+function compileOperator(operator: string) {
+  return operator === "==" ? "===" : operator
+}
+
+export type PatternCompilation = {
+  checks: string[]
+  bindings: string[]
+}
+
+export function compilePattern(
+  pattern: Pattern,
+  value: string,
+): PatternCompilation {
+  switch (pattern.kind) {
+    case "wildcard":
+      return { checks: [], bindings: [] }
+    case "name":
+      return {
+        checks: [],
+        bindings: [`const ${mangle(pattern.name)} = ${value};`],
+      }
+    case "number":
+      return { checks: [`${value} === ${pattern.value}`], bindings: [] }
+    case "string":
+      return {
+        checks: [`${value} === ${JSON.stringify(pattern.value)}`],
+        bindings: [],
+      }
+    case "boolean":
+      return { checks: [`${value} === ${pattern.value}`], bindings: [] }
+    case "constructor":
+      return compileConstructor(pattern, value)
+  }
+}
+
+function compileConstructor(
+  pattern: Extract<Pattern, { kind: "constructor" }>,
+  value: string,
+): PatternCompilation {
+  const checks = [
+    `Array.isArray(${value})`,
+    `${value}[0] === ${JSON.stringify(pattern.name)}`,
+    `${value}.length === ${pattern.args.length + 1}`,
+  ]
+  const bindings: string[] = []
+
+  pattern.args.forEach((argument, index) => {
+    const compiled = compilePattern(argument, `${value}[${index + 1}]`)
+    checks.push(...compiled.checks)
+    bindings.push(...compiled.bindings)
+  })
+
+  return { checks, bindings }
+}

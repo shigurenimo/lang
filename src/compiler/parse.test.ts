@@ -1,0 +1,323 @@
+import { describe, expect, test } from "bun:test"
+
+import { parseExpression, parsePatterns, parseProgram } from "./parse"
+
+describe("parseExpression", () => {
+  test("parses calls with field-level arguments", () => {
+    expect(parseExpression("circle m.x m.y 20")).toMatchObject({
+      kind: "call",
+      callee: { kind: "name", name: "circle" },
+      args: [
+        { kind: "field", target: { kind: "name", name: "m" }, name: "x" },
+        { kind: "field", target: { kind: "name", name: "m" }, name: "y" },
+        { kind: "number", value: 20 },
+      ],
+    })
+  })
+
+  test("keeps binary precedence", () => {
+    expect(parseExpression("1 + 2 * 3")).toMatchObject({
+      kind: "binary",
+      operator: "+",
+      left: { kind: "number", value: 1 },
+      right: {
+        kind: "binary",
+        operator: "*",
+        left: { kind: "number", value: 2 },
+        right: { kind: "number", value: 3 },
+      },
+    })
+  })
+
+  test("calls the result of a parenthesized call instead of merging arguments", () => {
+    expect(parseExpression("(f x) y")).toMatchObject({
+      kind: "call",
+      callee: {
+        kind: "call",
+        callee: { kind: "name", name: "f" },
+        args: [{ kind: "name", name: "x" }],
+      },
+      args: [{ kind: "name", name: "y" }],
+    })
+  })
+
+  test("parses unary minus", () => {
+    expect(parseExpression("-m.x")).toMatchObject({
+      kind: "negate",
+      operand: {
+        kind: "field",
+        target: { kind: "name", name: "m" },
+        name: "x",
+      },
+    })
+
+    expect(parseExpression("2 - -1")).toMatchObject({
+      kind: "binary",
+      operator: "-",
+      left: { kind: "number", value: 2 },
+      right: { kind: "negate", operand: { kind: "number", value: 1 } },
+    })
+
+    expect(parseExpression("-x * y")).toMatchObject({
+      kind: "binary",
+      operator: "*",
+      left: { kind: "negate", operand: { kind: "name", name: "x" } },
+    })
+  })
+
+  test("parses if, records, updates and empty records", () => {
+    expect(parseExpression("if x == 1 then 2 else 3")).toMatchObject({
+      kind: "if",
+      condition: { kind: "binary", operator: "==" },
+    })
+
+    expect(parseExpression("{ x = 1, y = 2 }")).toMatchObject({
+      kind: "record",
+      fields: [
+        { name: "x", value: { kind: "number", value: 1 } },
+        { name: "y", value: { kind: "number", value: 2 } },
+      ],
+    })
+
+    expect(parseExpression("{ m with x = 1 }")).toMatchObject({
+      kind: "update",
+      base: "m",
+      fields: [{ name: "x", value: { kind: "number", value: 1 } }],
+    })
+
+    expect(parseExpression("{}")).toMatchObject({ kind: "record", fields: [] })
+  })
+
+  test("records the position of names", () => {
+    expect(parseExpression("f x")).toMatchObject({
+      callee: { name: "f", line: 1, column: 1 },
+      args: [{ name: "x", line: 1, column: 3 }],
+    })
+  })
+
+  test("rejects __proto__ as a field name", () => {
+    expect(() => parseExpression("{ __proto__ = 1 }")).toThrow("__proto__")
+    expect(() => parseExpression("{ m with __proto__ = 1 }")).toThrow(
+      "__proto__",
+    )
+    expect(() => parseExpression("m.__proto__")).toThrow("__proto__")
+  })
+
+  test("describes unexpected input", () => {
+    expect(() => parseExpression("f x )")).toThrow(
+      'Expected the line to end but found ")"',
+    )
+    expect(() => parseExpression("f (")).toThrow(
+      "Expected an expression but the line ended",
+    )
+    expect(() => parseExpression("{ x = }")).toThrow(
+      'Expected an expression but found "}"',
+    )
+  })
+})
+
+describe("parsePatterns", () => {
+  test("parses literal, wildcard and constructor patterns", () => {
+    expect(parsePatterns('f _ 1 -2 "hi" true (Pair x (Just y))')).toEqual({
+      name: "f",
+      patterns: [
+        { kind: "wildcard" },
+        { kind: "number", value: 1 },
+        { kind: "number", value: -2 },
+        { kind: "string", value: "hi" },
+        { kind: "boolean", value: true },
+        {
+          kind: "constructor",
+          name: "Pair",
+          args: [
+            { kind: "name", name: "x" },
+            {
+              kind: "constructor",
+              name: "Just",
+              args: [{ kind: "name", name: "y" }],
+            },
+          ],
+        },
+      ],
+    })
+  })
+
+  test("rejects a name bound twice in one clause", () => {
+    expect(() => parsePatterns("f x x")).toThrow('"x" is already bound')
+    expect(() => parsePatterns("f (Pair a a)")).toThrow('"a" is already bound')
+  })
+
+  test("rejects uppercase and wildcard definition names", () => {
+    expect(() => parsePatterns("Foo x")).toThrow(
+      "Definition names must start with a lowercase letter",
+    )
+    expect(() => parsePatterns("_ x")).toThrow(
+      '"_" cannot be a definition name',
+    )
+  })
+
+  test("rejects lowercase constructor patterns and unclosed parens", () => {
+    expect(() => parsePatterns("f (tick x)")).toThrow("Constructor names")
+    expect(() => parsePatterns("f (Tick x")).toThrow(
+      'Expected ")" to close the "Tick" pattern',
+    )
+  })
+})
+
+describe("parseProgram", () => {
+  test("groups function clauses and turns an indented body into a sequence", () => {
+    const source = `
+init =
+  { x = 80, y = 80 }
+
+update (Tick dt) m =
+  { m with x = m.x + dt }
+
+update (Down x y) m =
+  { m with x = x, y = y }
+
+view m =
+  clear "#111"
+  fill "#6cf"
+  circle m.x m.y 20
+`.trim()
+
+    const program = parseProgram(source)
+    expect(program.definitions).toHaveLength(3)
+    expect(program.definitions.map((definition) => definition.name)).toEqual([
+      "init",
+      "update",
+      "view",
+    ])
+
+    const update = program.definitions[1]!
+    expect(update.kind).toBe("function")
+    if (update.kind === "function") {
+      expect(update.clauses).toHaveLength(2)
+    }
+
+    const view = program.definitions[2]!
+    if (view.kind === "function") {
+      expect(view.clauses[0]!.body).toMatchObject({
+        kind: "sequence",
+        items: [
+          { kind: "call", callee: { name: "clear" } },
+          { kind: "call", callee: { name: "fill" } },
+          { kind: "call", callee: { name: "circle" } },
+        ],
+      })
+    }
+  })
+
+  test("does not split on == or on = inside strings", () => {
+    expect(
+      parseProgram("isOne x = if x == 1 then true else false").definitions,
+    ).toHaveLength(1)
+
+    expect(parseProgram('f "a=b" = 1').definitions[0]).toMatchObject({
+      kind: "function",
+      clauses: [{ patterns: [{ kind: "string", value: "a=b" }] }],
+    })
+  })
+
+  test("allows comments anywhere", () => {
+    const source = `
+# the model
+init = 0
+
+double x = x * 2 # doubled
+`.trim()
+    expect(parseProgram(source).definitions.map((d) => d.name)).toEqual([
+      "init",
+      "double",
+    ])
+  })
+
+  test("reports a missing = at the end of the line", () => {
+    expect(() => parseProgram("view m")).toThrow(
+      'Expected "=" in this definition',
+    )
+  })
+
+  test("rejects duplicate definitions in both directions", () => {
+    expect(() => parseProgram("x = 1\nx = 2")).toThrow(
+      '"x" is already defined on line 1',
+    )
+    expect(() => parseProgram("x = 1\nx y = 2")).toThrow(
+      '"x" is already defined on line 1',
+    )
+    expect(() => parseProgram("f y = 2\nf = 1")).toThrow(
+      '"f" is already defined on line 1',
+    )
+  })
+
+  test("rejects clauses with different arities", () => {
+    expect(() => parseProgram("f x y = 1\nf x = 2")).toThrow(
+      'Every clause of "f" must take the same number of arguments — line 1 takes 2, but this clause takes 1',
+    )
+  })
+
+  test("rejects redefining a builtin", () => {
+    expect(() => parseProgram("circle x = x")).toThrow(
+      '"circle" is a built-in function and cannot be redefined',
+    )
+  })
+
+  test("explains indentation problems", () => {
+    expect(() => parseProgram("init = 1\n  stray")).toThrow(
+      "Unexpected indentation",
+    )
+    expect(() => parseProgram("\tinit = 1")).toThrow(
+      "Indent with spaces, not tabs",
+    )
+    expect(() =>
+      parseProgram('view m =\n  clear "#111"\n   circle 1 2 3'),
+    ).toThrow("Expected 2 spaces of indentation")
+    expect(() => parseProgram("f =")).toThrow(
+      'Expected an indented body after "f ="',
+    )
+  })
+
+  test("rejects unknown names and suggests near misses", () => {
+    expect(() => parseProgram("view m = circl m.x m.y 20")).toThrow(
+      'Unknown name "circl". Did you mean "circle"?',
+    )
+    expect(() => parseProgram("init = somethingElse")).toThrow(
+      'Unknown name "somethingElse"',
+    )
+    expect(() => parseProgram("f m = { q with x = 1 }")).toThrow(
+      'Unknown record "q"',
+    )
+    expect(() => parseProgram("init = _")).toThrow(
+      '"_" can only be used as a pattern',
+    )
+  })
+
+  test("rejects using a value before its definition", () => {
+    expect(() => parseProgram("a = b\nb = 1")).toThrow(
+      '"b" (line 2) is used before it is defined',
+    )
+    expect(() => parseProgram("a = a")).toThrow("is used before it is defined")
+  })
+
+  test("allows recursion and forward references between functions", () => {
+    const source = "fact 0 = 1\nfact n = n * fact (n - 1)\nmain = fact 5"
+    expect(parseProgram(source).definitions).toHaveLength(2)
+  })
+
+  test("shows the offending line with a caret", () => {
+    try {
+      parseProgram("view m =\n  circl 1 2 3")
+      throw new Error("expected a CompileError")
+    } catch (error) {
+      expect((error as Error).message).toBe(
+        [
+          'Line 2: Unknown name "circl". Did you mean "circle"?',
+          "",
+          "  2 |   circl 1 2 3",
+          "        ^",
+        ].join("\n"),
+      )
+    }
+  })
+})

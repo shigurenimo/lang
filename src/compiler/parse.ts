@@ -1,0 +1,612 @@
+import { builtinNames } from "../runtime/builtins"
+import type {
+  Definition,
+  Expression,
+  Pattern,
+  Program,
+  RecordField,
+} from "./ast"
+import { isConstructorName } from "./ast"
+import { checkProgram } from "./check"
+import { CompileError, explain } from "./error"
+import {
+  describeToken,
+  type Keyword,
+  type SymbolToken,
+  type Token,
+  tokenize,
+} from "./tokenize"
+
+// --- Token state ---
+
+type State = {
+  tokens: Token[]
+  index: number
+}
+
+function makeState(tokens: Token[]): State {
+  return { tokens, index: 0 }
+}
+
+function peek(state: State) {
+  return state.tokens[state.index]
+}
+
+function advance(state: State) {
+  const token = state.tokens[state.index]
+  state.index += 1
+  return token
+}
+
+function isAtEnd(state: State) {
+  return state.index >= state.tokens.length
+}
+
+function fail(state: State, expected: string): never {
+  const token = peek(state)
+  if (token !== undefined) {
+    throw new CompileError(
+      `${expected} but found ${describeToken(token)}`,
+      token,
+    )
+  }
+  const last = state.tokens[state.tokens.length - 1]
+  throw new CompileError(
+    `${expected} but the line ended`,
+    last === undefined ? undefined : { line: last.line, column: last.end },
+  )
+}
+
+function checkSymbol(state: State, value: SymbolToken) {
+  const token = peek(state)
+  return token?.type === "symbol" && token.value === value
+}
+
+function matchSymbol(state: State, value: SymbolToken) {
+  if (!checkSymbol(state, value)) {
+    return false
+  }
+  advance(state)
+  return true
+}
+
+function expectSymbol(state: State, value: SymbolToken) {
+  if (!matchSymbol(state, value)) {
+    fail(state, `Expected "${value}"`)
+  }
+}
+
+function matchKeyword(state: State, value: Keyword) {
+  const token = peek(state)
+  if (token?.type === "keyword" && token.value === value) {
+    advance(state)
+    return true
+  }
+  return false
+}
+
+function expectKeyword(state: State, value: Keyword) {
+  if (!matchKeyword(state, value)) {
+    fail(state, `Expected "${value}"`)
+  }
+}
+
+function expectIdentifier(
+  state: State,
+  what: string,
+): Token & { type: "identifier" } {
+  const token = peek(state)
+  if (token?.type !== "identifier") {
+    fail(state, `Expected ${what}`)
+  }
+  advance(state)
+  return token as Token & { type: "identifier" }
+}
+
+function expectFieldName(state: State) {
+  const token = expectIdentifier(state, "a field name")
+  if (token.value === "__proto__") {
+    throw new CompileError('"__proto__" cannot be used as a field name', token)
+  }
+  return token.value
+}
+
+// --- Expressions ---
+
+export function parseExpression(source: string): Expression {
+  try {
+    return parseWholeExpression(makeState(tokenize(source)))
+  } catch (error) {
+    throw explain(error, source)
+  }
+}
+
+function parseWholeExpression(state: State): Expression {
+  const expression = parseIf(state)
+  if (!isAtEnd(state)) {
+    fail(state, "Expected the line to end")
+  }
+  return expression
+}
+
+function parseIf(state: State): Expression {
+  if (matchKeyword(state, "if")) {
+    const condition = parseIf(state)
+    expectKeyword(state, "then")
+    const thenBranch = parseIf(state)
+    expectKeyword(state, "else")
+    const elseBranch = parseIf(state)
+    return { kind: "if", condition, thenBranch, elseBranch }
+  }
+  return parseBinary(state, 0)
+}
+
+const precedence: Record<string, number> = {
+  "==": 1,
+  "<": 1,
+  ">": 1,
+  "+": 2,
+  "-": 2,
+  "*": 3,
+  "/": 3,
+}
+
+function parseBinary(state: State, minPrecedence: number): Expression {
+  let left = parseCall(state)
+
+  while (true) {
+    const token = peek(state)
+    if (token?.type !== "symbol") {
+      break
+    }
+
+    const current = precedence[token.value]
+    if (current === undefined || current < minPrecedence) {
+      break
+    }
+
+    advance(state)
+    const right = parseBinary(state, current + 1)
+    left = { kind: "binary", operator: token.value, left, right }
+  }
+
+  return left
+}
+
+function parseCall(state: State): Expression {
+  const callee = parseField(state)
+
+  if (!startsExpression(peek(state))) {
+    return callee
+  }
+
+  const args: Expression[] = []
+  while (startsExpression(peek(state))) {
+    args.push(parseField(state))
+  }
+
+  return { kind: "call", callee, args }
+}
+
+function parseField(state: State): Expression {
+  let expression = parsePrimary(state)
+  while (matchSymbol(state, ".")) {
+    expression = {
+      kind: "field",
+      target: expression,
+      name: expectFieldName(state),
+    }
+  }
+  return expression
+}
+
+function parsePrimary(state: State): Expression {
+  const token = peek(state)
+  if (token === undefined) {
+    fail(state, "Expected an expression")
+  }
+  advance(state)
+
+  if (token.type === "identifier") {
+    return {
+      kind: "name",
+      name: token.value,
+      line: token.line,
+      column: token.column,
+    }
+  }
+
+  if (token.type === "number") {
+    return { kind: "number", value: token.value }
+  }
+
+  if (token.type === "string") {
+    return { kind: "string", value: token.value }
+  }
+
+  if (
+    token.type === "keyword" &&
+    (token.value === "true" || token.value === "false")
+  ) {
+    return { kind: "boolean", value: token.value === "true" }
+  }
+
+  if (token.type === "symbol") {
+    if (token.value === "-") {
+      return { kind: "negate", operand: parseField(state) }
+    }
+
+    if (token.value === "(") {
+      const expression = parseIf(state)
+      expectSymbol(state, ")")
+      return expression
+    }
+
+    if (token.value === "{") {
+      return parseRecord(state)
+    }
+  }
+
+  state.index -= 1
+  fail(state, "Expected an expression")
+}
+
+function parseRecord(state: State): Expression {
+  if (matchSymbol(state, "}")) {
+    return { kind: "record", fields: [] }
+  }
+
+  const first = expectIdentifier(state, "a field name or a record to update")
+
+  if (matchKeyword(state, "with")) {
+    const fields = [parseRecordField(state)]
+    while (matchSymbol(state, ",")) {
+      fields.push(parseRecordField(state))
+    }
+    expectSymbol(state, "}")
+    return {
+      kind: "update",
+      base: first.value,
+      line: first.line,
+      column: first.column,
+      fields,
+    }
+  }
+
+  if (first.value === "__proto__") {
+    throw new CompileError('"__proto__" cannot be used as a field name', first)
+  }
+
+  expectSymbol(state, "=")
+  const fields: RecordField[] = [{ name: first.value, value: parseIf(state) }]
+  while (matchSymbol(state, ",")) {
+    fields.push(parseRecordField(state))
+  }
+
+  expectSymbol(state, "}")
+  return { kind: "record", fields }
+}
+
+function parseRecordField(state: State): RecordField {
+  const name = expectFieldName(state)
+  expectSymbol(state, "=")
+  return { name, value: parseIf(state) }
+}
+
+function startsExpression(token: Token | undefined) {
+  if (token === undefined) {
+    return false
+  }
+
+  if (
+    token.type === "identifier" ||
+    token.type === "number" ||
+    token.type === "string"
+  ) {
+    return true
+  }
+
+  if (token.type === "keyword") {
+    return token.value === "true" || token.value === "false"
+  }
+
+  return token.type === "symbol" && (token.value === "(" || token.value === "{")
+}
+
+// --- Patterns ---
+
+export function parsePatterns(source: string): {
+  name: string
+  patterns: Pattern[]
+} {
+  try {
+    return parseDefinitionHead(makeState(tokenize(source)))
+  } catch (error) {
+    throw explain(error, source)
+  }
+}
+
+function parseDefinitionHead(state: State) {
+  const name = expectIdentifier(state, "a definition name")
+  if (name.value === "_") {
+    throw new CompileError('"_" cannot be a definition name', name)
+  }
+  if (isConstructorName(name.value)) {
+    throw new CompileError(
+      `Definition names must start with a lowercase letter, but got "${name.value}"`,
+      name,
+    )
+  }
+
+  const bound = new Set<string>()
+  const patterns: Pattern[] = []
+  while (!isAtEnd(state)) {
+    patterns.push(parsePattern(state, bound))
+  }
+
+  return { name: name.value, patterns }
+}
+
+function parsePattern(state: State, bound: Set<string>): Pattern {
+  const token = peek(state)
+  if (token === undefined) {
+    fail(state, "Expected a pattern")
+  }
+
+  if (token.type === "identifier") {
+    advance(state)
+    if (token.value === "_") {
+      return { kind: "wildcard" }
+    }
+
+    if (isConstructorName(token.value)) {
+      return { kind: "constructor", name: token.value, args: [] }
+    }
+
+    if (bound.has(token.value)) {
+      throw new CompileError(
+        `"${token.value}" is already bound in this pattern`,
+        token,
+      )
+    }
+    bound.add(token.value)
+    return { kind: "name", name: token.value }
+  }
+
+  if (token.type === "number") {
+    advance(state)
+    return { kind: "number", value: token.value }
+  }
+
+  if (token.type === "symbol" && token.value === "-") {
+    advance(state)
+    const number = peek(state)
+    if (number?.type !== "number") {
+      fail(state, 'Expected a number after "-"')
+    }
+    advance(state)
+    return { kind: "number", value: -number.value }
+  }
+
+  if (token.type === "string") {
+    advance(state)
+    return { kind: "string", value: token.value }
+  }
+
+  if (
+    token.type === "keyword" &&
+    (token.value === "true" || token.value === "false")
+  ) {
+    advance(state)
+    return { kind: "boolean", value: token.value === "true" }
+  }
+
+  if (token.type === "symbol" && token.value === "(") {
+    return parseConstructorPattern(state, bound)
+  }
+
+  fail(state, "Expected a pattern")
+}
+
+function parseConstructorPattern(state: State, bound: Set<string>): Pattern {
+  expectSymbol(state, "(")
+  const name = expectIdentifier(state, 'a constructor name after "("')
+  if (!isConstructorName(name.value)) {
+    throw new CompileError(
+      `Constructor names start with an uppercase letter, but got "${name.value}"`,
+      name,
+    )
+  }
+
+  const args: Pattern[] = []
+  while (!checkSymbol(state, ")")) {
+    if (isAtEnd(state)) {
+      fail(state, `Expected ")" to close the "${name.value}" pattern`)
+    }
+    args.push(parsePattern(state, bound))
+  }
+  advance(state)
+
+  return { kind: "constructor", name: name.value, args }
+}
+
+// --- Programs ---
+
+type Row = {
+  line: number
+  indent: number
+  tokens: Token[]
+}
+
+export function parseProgram(source: string): Program {
+  try {
+    const program = parseRows(toRows(source))
+    checkProgram(program)
+    return program
+  } catch (error) {
+    throw explain(error, source)
+  }
+}
+
+function toRows(source: string): Row[] {
+  const rows: Row[] = []
+
+  source
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .forEach((text, index) => {
+      const line = index + 1
+      const indentText = text.slice(0, text.length - text.trimStart().length)
+      const tab = indentText.indexOf("\t")
+      if (tab !== -1) {
+        throw new CompileError("Indent with spaces, not tabs", {
+          line,
+          column: tab + 1,
+        })
+      }
+
+      const tokens = tokenize(text, line)
+      if (tokens.length > 0) {
+        rows.push({ line, indent: indentText.length, tokens })
+      }
+    })
+
+  return rows
+}
+
+function parseRows(rows: Row[]): Program {
+  const definitions: Definition[] = []
+  let index = 0
+
+  while (index < rows.length) {
+    const row = rows[index]!
+    const first = row.tokens[0]!
+
+    if (row.indent > 0) {
+      throw new CompileError(
+        "Unexpected indentation — this line does not belong to any definition",
+        first,
+      )
+    }
+
+    const equals = row.tokens.findIndex(
+      (token) => token.type === "symbol" && token.value === "=",
+    )
+    if (equals === -1) {
+      const last = row.tokens[row.tokens.length - 1]!
+      throw new CompileError('Expected "=" in this definition', {
+        line: row.line,
+        column: last.end,
+      })
+    }
+    if (equals === 0) {
+      throw new CompileError('Expected a definition name before "="', first)
+    }
+
+    const { name, patterns } = parseDefinitionHead(
+      makeState(row.tokens.slice(0, equals)),
+    )
+    if (builtinNames.has(name)) {
+      throw new CompileError(
+        `"${name}" is a built-in function and cannot be redefined`,
+        first,
+      )
+    }
+
+    const bodyTokens = row.tokens.slice(equals + 1)
+    let body: Expression
+
+    if (bodyTokens.length > 0) {
+      body = parseWholeExpression(makeState(bodyTokens))
+      index += 1
+    } else {
+      const block = parseBlock(rows, index + 1, name)
+      body = block.body
+      index = block.nextIndex
+    }
+
+    definitions.push(
+      patterns.length === 0
+        ? { kind: "value", name, line: row.line, body }
+        : {
+            kind: "function",
+            name,
+            line: row.line,
+            clauses: [{ patterns, body, line: row.line }],
+          },
+    )
+  }
+
+  return mergeClauses(definitions)
+}
+
+function parseBlock(rows: Row[], startIndex: number, name: string) {
+  const items: Expression[] = []
+  let index = startIndex
+  let blockIndent = 0
+
+  while (index < rows.length && rows[index]!.indent > 0) {
+    const row = rows[index]!
+    if (blockIndent === 0) {
+      blockIndent = row.indent
+    }
+    if (row.indent !== blockIndent) {
+      throw new CompileError(
+        `Expected ${blockIndent} spaces of indentation, like the line above`,
+        row.tokens[0]!,
+      )
+    }
+    items.push(parseWholeExpression(makeState(row.tokens)))
+    index += 1
+  }
+
+  if (items.length === 0) {
+    const previous = rows[startIndex - 1]!
+    const last = previous.tokens[previous.tokens.length - 1]!
+    throw new CompileError(`Expected an indented body after "${name} ="`, {
+      line: previous.line,
+      column: last.end,
+    })
+  }
+
+  return {
+    body: items.length === 1 ? items[0]! : { kind: "sequence" as const, items },
+    nextIndex: index,
+  }
+}
+
+function mergeClauses(definitions: Definition[]): Program {
+  const byName = new Map<string, Definition>()
+  const merged: Definition[] = []
+
+  for (const definition of definitions) {
+    const existing = byName.get(definition.name)
+
+    if (existing === undefined) {
+      byName.set(definition.name, definition)
+      merged.push(definition)
+      continue
+    }
+
+    if (existing.kind === "function" && definition.kind === "function") {
+      const arity = existing.clauses[0]!.patterns.length
+      const clause = definition.clauses[0]!
+      if (clause.patterns.length !== arity) {
+        throw new CompileError(
+          `Every clause of "${definition.name}" must take the same number of arguments — ` +
+            `line ${existing.line} takes ${arity}, but this clause takes ${clause.patterns.length}`,
+          { line: clause.line, column: 1 },
+        )
+      }
+      existing.clauses.push(clause)
+      continue
+    }
+
+    throw new CompileError(
+      `"${definition.name}" is already defined on line ${existing.line}`,
+      { line: definition.line, column: 1 },
+    )
+  }
+
+  return { definitions: merged }
+}

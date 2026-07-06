@@ -1,0 +1,116 @@
+import { describe, expect, test } from "bun:test"
+
+import { builtins } from "../runtime/builtins"
+import { compile, evaluate, evaluateFactory } from "./compile"
+
+const source = `
+init =
+  { x = 80, y = 80 }
+
+update (Tick dt) m =
+  { m with x = m.x + dt }
+
+update (Down x y) m =
+  { m with x = x, y = y }
+
+view m =
+  clear "#111"
+  fill "#6cf"
+  circle m.x m.y 20
+`.trim()
+
+describe("compile", () => {
+  test("emits executable JavaScript with mangled names", () => {
+    const output = compile(source)
+    expect(output).toContain("function _update")
+    expect(output).toContain("runtime.circle")
+    expect(output).toContain("update: _update")
+  })
+})
+
+describe("evaluate", () => {
+  test("creates a runnable program", () => {
+    const program = evaluate(source) as {
+      init: { x: number; y: number }
+      update: (
+        message: unknown,
+        model: { x: number; y: number },
+      ) => { x: number; y: number }
+      view: (model: { x: number; y: number }) => unknown[]
+    }
+
+    expect(program.update(["Tick", 5], program.init)).toEqual({ x: 85, y: 80 })
+    expect(program.update(["Down", 10, 20], program.init)).toEqual({
+      x: 10,
+      y: 20,
+    })
+
+    expect(program.view(program.init)).toEqual([
+      { kind: "clear", color: "#111" },
+      { kind: "fill", color: "#6cf" },
+      { kind: "circle", x: 80, y: 80, radius: 20 },
+    ])
+  })
+
+  test("supports names that are reserved words in JavaScript", () => {
+    const program = evaluate("new = 1\nclass = new + 1\nreturn x = x + class")
+    expect(program.new).toBe(1)
+    expect(program.class).toBe(2)
+    expect((program.return as (x: number) => number)(3)).toBe(5)
+  })
+
+  test("supports a user definition named runtime", () => {
+    const program = evaluate("runtime = 5\nshift x = x + runtime")
+    expect((program.shift as (x: number) => number)(1)).toBe(6)
+  })
+
+  test("supports recursion", () => {
+    const program = evaluate("fact 0 = 1\nfact n = n * fact (n - 1)")
+    expect((program.fact as (n: number) => number)(5)).toBe(120)
+  })
+
+  test("compiles unary minus", () => {
+    const program = evaluate("flip x = -x + 1")
+    expect((program.flip as (x: number) => number)(5)).toBe(-4)
+  })
+
+  test("matches boolean and negative number patterns", () => {
+    const program = evaluate(
+      'pick true = "yes"\npick false = "no"\nsign -1 = "neg"\nsign _ = "other"',
+    )
+    expect((program.pick as (x: boolean) => string)(true)).toBe("yes")
+    expect((program.pick as (x: boolean) => string)(false)).toBe("no")
+    expect((program.sign as (x: number) => string)(-1)).toBe("neg")
+    expect((program.sign as (x: number) => string)(7)).toBe("other")
+  })
+
+  test("keeps = inside strings intact", () => {
+    const program = evaluate('eq = "a=b"')
+    expect(program.eq).toBe("a=b")
+  })
+
+  test("explains when no pattern matches, showing the arguments", () => {
+    const program = evaluate("half (Even n) = n / 2")
+    const half = program.half as (value: unknown) => number
+    expect(half(["Even", 4])).toBe(2)
+    expect(() => half(["Odd", 3])).toThrow(
+      'No pattern of "half" matched: (Odd 3)',
+    )
+  })
+})
+
+describe("evaluateFactory", () => {
+  test("accepts a custom runtime", () => {
+    const seen: number[][] = []
+    const program = evaluateFactory(compile("dot = circle 1 2 3"), {
+      ...builtins,
+      circle: (x: number, y: number, radius: number) => {
+        seen.push([x, y, radius])
+        return { kind: "circle", x, y, radius }
+      },
+    })
+
+    expect(program.dot).toEqual({ kind: "circle", x: 1, y: 2, radius: 3 })
+    expect(seen).toEqual([[1, 2, 3]])
+  })
+})
