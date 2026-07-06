@@ -1,0 +1,89 @@
+import { describe, expect, test } from "bun:test"
+
+import {
+  circle,
+  clear,
+  ctor,
+  fill,
+  lineWidth,
+  noMatch,
+  rect,
+  show,
+  stroke,
+  text,
+} from "./builtins"
+
+describe("show", () => {
+  test("formats values the way the language writes them", () => {
+    expect(show(1.5)).toBe("1.5")
+    expect(show("hi")).toBe('"hi"')
+    expect(show(true)).toBe("true")
+    expect(show(["Tick", 16])).toBe("(Tick 16)")
+    expect(show(["Down", 10, 20])).toBe("(Down 10 20)")
+    expect(show(["Ready"])).toBe("Ready")
+    expect(show({ x: 1, y: "a" })).toBe('{ x = 1, y = "a" }')
+    expect(show({})).toBe("{}")
+    expect(show([1, 2])).toBe("[1, 2]")
+  })
+})
+
+describe("noMatch", () => {
+  test("throws a readable error", () => {
+    expect(() => noMatch("update", [["Down", 1, 2], { x: 0 }])).toThrow(
+      'No pattern of "update" matched: (Down 1 2), { x = 0 }',
+    )
+  })
+})
+
+describe("ctor", () => {
+  test("creates tagged value array", () => {
+    expect(ctor("Tick", 16)).toEqual(["Tick", 16])
+    expect(ctor("Down", 10, 20)).toEqual(["Down", 10, 20])
+  })
+})
+
+describe("draw commands", () => {
+  test("clear", () => {
+    expect(clear("#000")).toEqual({ kind: "clear", color: "#000" })
+  })
+
+  test("fill", () => {
+    expect(fill("#fff")).toEqual({ kind: "fill", color: "#fff" })
+  })
+
+  test("stroke", () => {
+    expect(stroke("#f00")).toEqual({ kind: "stroke", color: "#f00" })
+  })
+
+  test("lineWidth", () => {
+    expect(lineWidth(3)).toEqual({ kind: "lineWidth", value: 3 })
+  })
+
+  test("circle", () => {
+    expect(circle(10, 20, 5)).toEqual({
+      kind: "circle",
+      x: 10,
+      y: 20,
+      radius: 5,
+    })
+  })
+
+  test("rect", () => {
+    expect(rect(0, 0, 100, 50)).toEqual({
+      kind: "rect",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 50,
+    })
+  })
+
+  test("text", () => {
+    expect(text("hello", 10, 20)).toEqual({
+      kind: "text",
+      value: "hello",
+      x: 10,
+      y: 20,
+    })
+  })
+})
