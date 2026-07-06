@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<canvas id="c" width="400" height="400"></canvas>
+<script type="text/lang" id="src">
+# A bouncing ball. Click to launch it from the pointer.
+
+init =
+  { x = 200, y = 200, vx = 120, vy = 80, r = 20 }
+
+update (Tick dt) m =
+  { m with x = clampX (moveX m dt) m.r, y = clampY (moveY m dt) m.r, vx = flipX (moveX m dt) m.r m.vx, vy = flipY (moveY m dt) m.r m.vy }
+
+update (Down x y) m =
+  { m with x = x, y = y, vx = 200, vy = 150 }
+
+moveX m dt = m.x + m.vx * dt / 1000
+moveY m dt = m.y + m.vy * dt / 1000
+
+clampX x r = if x - r < 0 then r else if x + r > 400 then 400 - r else x
+clampY y r = if y - r < 0 then r else if y + r > 400 then 400 - r else y
+flipX x r vx = if x - r < 0 then -vx else if x + r > 400 then -vx else vx
+flipY y r vy = if y - r < 0 then -vy else if y + r > 400 then -vy else vy
+
+view m =
+  clear "#1a1a2e"
+  fill "#e94560"
+  circle m.x m.y m.r
+  fill "#16213e"
+  rect 0 0 400 4
+  rect 0 396 400 4
+  rect 0 0 4 400
+  rect 396 0 4 400
+</script>
+<script type="module">
+  import { evaluate, start } from './dist/index.mjs'
+
+  const source = document.getElementById('src').textContent
+  const program = evaluate(source)
+  start(document.getElementById('c'), program, { pointer: true, animate: true })
+</script>
