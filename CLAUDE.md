@@ -1,0 +1,42 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+A custom programming language that compiles to JavaScript, with a 2D canvas runtime for interactive graphics. The language uses pattern matching, indentation-based blocks, and an Elm-like architecture (init/update/view).
+
+## Commands
+
+- **Build:** `bun run build` (uses tsdown)
+- **Test:** `bun test`
+- **Single test:** `bun test src/compiler/parse.test.ts`
+- **Dev/watch:** `bun run dev`
+
+## Architecture
+
+The project has two main subsystems: **compiler** and **runtime**.
+
+### Compiler Pipeline
+
+`source string → tokenize → parseProgram (parse + checkProgram) → compileProgram → JavaScript string`
+
+1. **Tokenizer** (`src/compiler/tokenize.ts`): Lexes source into tokens carrying `line`/`column`/`end` positions. Handles keywords (`if/then/else/with/true/false`), symbols, strings with escapes, and `#` line comments.
+2. **Parser** (`src/compiler/parse.ts`): Line-oriented, indentation-sensitive parser over token arrays (never raw text, so `=` inside strings is safe). Definitions split at the first `=` token; heads become patterns, bodies become expressions; an indented block becomes a `sequence`. Multiple clauses with the same function name are merged into multi-clause pattern-matched functions; duplicates, arity mismatches, builtin redefinition, and uppercase definition names are rejected here.
+3. **Checker** (`src/compiler/check.ts`): Resolves every name reference (with "Did you mean" suggestions), rejects use-before-definition among values, and `_` outside patterns. Runs inside `parseProgram`.
+4. **Codegen** (`src/compiler/compile.ts`): Emits a JS factory function `(runtime) => { ... }` that receives runtime builtins. All user names are mangled with a `_` prefix so JS reserved words and generated names (`runtime`, `$0…`) can never collide. Pattern matching compiles to if-checks and variable bindings; a fall-through calls `runtime.noMatch` for a readable error.
+
+Errors are `CompileError` (`src/compiler/error.ts`) with `line`/`column`; `explain()` appends a source excerpt with a caret to the message.
+
+Key convention: identifiers starting with uppercase are constructors (`src/compiler/ast.ts: isConstructorName`), represented as tagged arrays `[name, ...args]` at runtime via `ctor()`.
+
+### Runtime
+
+- **Builtins** (`src/runtime/builtins.ts`): Drawing primitives (clear, fill, stroke, lineWidth, circle, rect, text) that produce `DrawCommand` objects, plus `ctor` for tagged values, `show` (value pretty-printer), and `noMatch` (pattern-failure error).
+- **Render** (`src/runtime/render.ts`): Flattens nested `DrawValue` arrays and dispatches `DrawCommand`s to a canvas 2D context.
+- **Start** (`src/runtime/start.ts`): Elm-architecture loop — takes a canvas + `{ init, update, view }` program, handles pointer events and animation frames.
+- **Messages** (`src/runtime/messages.ts`): `Tick(dt)` and `Down(x, y)` constructors for runtime events.
+
+### Evaluation
+
+`evaluate(source)` is the end-to-end shortcut: parse → compile → `new Function()` → call factory with builtins → returns exported bindings.
