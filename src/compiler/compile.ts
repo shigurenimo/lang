@@ -110,22 +110,34 @@ export function compileExpression(expression: Expression): string {
     case "boolean":
       return expression.value ? "true" : "false"
     case "negate":
-      return `(-${compileExpression(expression.operand)})`
+      return `runtime.neg(${compileExpression(expression.operand)})`
     case "call":
       return compileCall(expression)
     case "binary":
-      return `(${compileExpression(expression.left)} ${compileOperator(expression.operator)} ${compileExpression(expression.right)})`
+      return `runtime.${operatorFunctions[expression.operator]}(${compileExpression(expression.left)}, ${compileExpression(expression.right)})`
     case "if":
-      return `(${compileExpression(expression.condition)} ? ${compileExpression(expression.thenBranch)} : ${compileExpression(expression.elseBranch)})`
+      return `(runtime.cond(${compileExpression(expression.condition)}) ? ${compileExpression(expression.thenBranch)} : ${compileExpression(expression.elseBranch)})`
     case "record":
       return `({${compileFields(expression.fields)}})`
     case "update":
-      return `({...${mangle(expression.base)}, ${compileFields(expression.fields)}})`
+      return `runtime.update(${mangle(expression.base)}, {${compileFields(expression.fields)}})`
     case "field":
-      return `(${compileExpression(expression.target)}).${expression.name}`
+      return `runtime.field(${compileExpression(expression.target)}, ${JSON.stringify(expression.name)})`
     case "sequence":
       return `[${expression.items.map(compileExpression).join(", ")}]`
   }
+}
+
+// Every operator routes through a runtime guard so type mismatches fail
+// loudly (see src/runtime/ops.ts).
+const operatorFunctions: Record<string, string> = {
+  "+": "add",
+  "-": "sub",
+  "*": "mul",
+  "/": "div",
+  "<": "lt",
+  ">": "gt",
+  "==": "eq",
 }
 
 function compileFields(fields: { name: string; value: Expression }[]) {
@@ -147,10 +159,6 @@ function compileCall(expression: Extract<Expression, { kind: "call" }>) {
   }
 
   return `${compileExpression(callee)}(${args.map(compileExpression).join(", ")})`
-}
-
-function compileOperator(operator: string) {
-  return operator === "==" ? "===" : operator
 }
 
 export type PatternCompilation = {

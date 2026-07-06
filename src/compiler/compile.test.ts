@@ -108,6 +108,44 @@ describe("evaluate", () => {
   })
 })
 
+describe("runtime guards", () => {
+  test("rejects operators on wrong types at the moment they run", () => {
+    expect(() => evaluate('bad = "a" + 1')).toThrow(
+      '"+" expects numbers, but got "a"',
+    )
+    expect(() => evaluate('bad = -"a"')).toThrow(
+      '"-" expects a number, but got "a"',
+    )
+    expect(() => evaluate("bad = 1 / 0")).toThrow("Cannot divide 1 by zero")
+  })
+
+  test("rejects non-boolean if conditions", () => {
+    const program = evaluate("pick x = if x then 1 else 2")
+    const pick = program.pick as (x: unknown) => number
+    expect(pick(true)).toBe(1)
+    expect(() => pick(1)).toThrow('"if" expects true or false, but got 1')
+  })
+
+  test("compares records structurally with ==", () => {
+    const program = evaluate("same = { x = 1, y = 2 } == { y = 2, x = 1 }")
+    expect(program.same).toBe(true)
+  })
+
+  test("rejects reading or updating missing fields", () => {
+    const program = evaluate("getY m = m.y\nsetQ m = { m with q = 1 }")
+    const getY = program.getY as (m: unknown) => unknown
+    const setQ = program.setQ as (m: unknown) => unknown
+    expect(getY({ y: 3 })).toBe(3)
+    expect(() => getY({ x: 1 })).toThrow(
+      'The record { x = 1 } has no field "y"',
+    )
+    expect(() => getY(5)).toThrow('Cannot read field "y" of 5')
+    expect(() => setQ({ x: 1 })).toThrow(
+      'The record { x = 1 } has no field "q"',
+    )
+  })
+})
+
 describe("evaluateFactory", () => {
   test("accepts a custom runtime", () => {
     const seen: number[][] = []

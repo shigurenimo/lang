@@ -1,3 +1,4 @@
+import { show } from "./show"
 import type { CanvasContextLike, DrawCommand, DrawValue } from "./types"
 
 export function renderCommands(context: CanvasContextLike, value: DrawValue) {
@@ -6,9 +7,27 @@ export function renderCommands(context: CanvasContextLike, value: DrawValue) {
   }
 }
 
+const commandKinds = new Set<DrawCommand["kind"]>([
+  "clear",
+  "fill",
+  "stroke",
+  "lineWidth",
+  "circle",
+  "rect",
+  "text",
+])
+
 export function flattenCommands(value: DrawValue): DrawCommand[] {
   if (Array.isArray(value)) {
     return value.flatMap(flattenCommands)
+  }
+
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !commandKinds.has(value.kind)
+  ) {
+    throw new Error(`"view" must return draw commands, but got ${show(value)}`)
   }
 
   return [value]

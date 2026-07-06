@@ -42,6 +42,29 @@ describe("ctor", () => {
   })
 })
 
+describe("draw command validation", () => {
+  test("rejects wrong argument types with the offending value", () => {
+    expect(() => circle("a" as never, 10, 5)).toThrow(
+      '"circle" expects a number, but got "a"',
+    )
+    expect(() => clear(5 as never)).toThrow(
+      '"clear" expects a color string, but got 5',
+    )
+    expect(() => text({} as never, 1, 2)).toThrow(
+      '"text" expects a string or a number, but got {}',
+    )
+  })
+
+  test("text accepts numbers and renders them as strings", () => {
+    expect(text(42, 10, 20)).toEqual({
+      kind: "text",
+      value: "42",
+      x: 10,
+      y: 20,
+    })
+  })
+})
+
 describe("draw commands", () => {
   test("clear", () => {
     expect(clear("#000")).toEqual({ kind: "clear", color: "#000" })

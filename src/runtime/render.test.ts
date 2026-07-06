@@ -4,6 +4,12 @@ import { circle, clear, fill } from "./builtins"
 import { renderCommands } from "./render"
 
 describe("renderCommands", () => {
+  test("rejects values that are not draw commands", () => {
+    expect(() => renderCommands({}, [clear("#111"), 5 as never])).toThrow(
+      '"view" must return draw commands, but got 5',
+    )
+  })
+
   test("renders nested command arrays", () => {
     const calls: string[] = []
     const context = {

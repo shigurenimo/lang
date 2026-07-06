@@ -1,0 +1,82 @@
+import { describe, expect, test } from "bun:test"
+
+import { add, cond, div, eq, field, gt, lt, mul, neg, sub, update } from "./ops"
+
+describe("arithmetic guards", () => {
+  test("compute on numbers", () => {
+    expect(add(1, 2)).toBe(3)
+    expect(sub(5, 2)).toBe(3)
+    expect(mul(4, 2)).toBe(8)
+    expect(div(9, 3)).toBe(3)
+    expect(lt(1, 2)).toBe(true)
+    expect(gt(1, 2)).toBe(false)
+    expect(neg(5)).toBe(-5)
+  })
+
+  test("reject non-numbers with the offending value", () => {
+    expect(() => add("a", 1)).toThrow('"+" expects numbers, but got "a"')
+    expect(() => sub(1, ["Tick", 16])).toThrow(
+      '"-" expects numbers, but got (Tick 16)',
+    )
+    expect(() => lt(true, 1)).toThrow('"<" expects numbers, but got true')
+    expect(() => neg("a")).toThrow('"-" expects a number, but got "a"')
+  })
+
+  test("reject division by zero", () => {
+    expect(() => div(1, 0)).toThrow("Cannot divide 1 by zero")
+    expect(() => div(0, 0)).toThrow("Cannot divide 0 by zero")
+  })
+})
+
+describe("cond", () => {
+  test("passes booleans through and rejects everything else", () => {
+    expect(cond(true)).toBe(true)
+    expect(cond(false)).toBe(false)
+    expect(() => cond(1)).toThrow('"if" expects true or false, but got 1')
+    expect(() => cond("yes")).toThrow(
+      '"if" expects true or false, but got "yes"',
+    )
+  })
+})
+
+describe("eq", () => {
+  test("compares records and tagged values structurally", () => {
+    expect(eq(1, 1)).toBe(true)
+    expect(eq(1, 2)).toBe(false)
+    expect(eq("a", "a")).toBe(true)
+    expect(eq({ x: 1, y: 2 }, { y: 2, x: 1 })).toBe(true)
+    expect(eq({ x: 1 }, { x: 1, y: 2 })).toBe(false)
+    expect(eq(["Down", 1, 2], ["Down", 1, 2])).toBe(true)
+    expect(eq(["Down", 1], ["Tick", 1])).toBe(false)
+    expect(eq({ p: { x: 1 } }, { p: { x: 1 } })).toBe(true)
+  })
+
+  test("returns false across types and rejects functions", () => {
+    expect(eq(1, "1")).toBe(false)
+    expect(eq({ x: 1 }, ["X", 1])).toBe(false)
+    expect(() => eq(() => 1, 1)).toThrow('"==" cannot compare functions')
+  })
+})
+
+describe("field", () => {
+  test("reads existing fields and rejects everything else", () => {
+    expect(field({ x: 1 }, "x")).toBe(1)
+    expect(() => field({ x: 1 }, "y")).toThrow(
+      'The record { x = 1 } has no field "y"',
+    )
+    expect(() => field(5, "x")).toThrow('Cannot read field "x" of 5')
+    expect(() => field(["Tick", 1], "x")).toThrow(
+      'Cannot read field "x" of (Tick 1)',
+    )
+  })
+})
+
+describe("update", () => {
+  test("replaces existing fields and rejects new or invalid ones", () => {
+    expect(update({ x: 1, y: 2 }, { x: 9 })).toEqual({ x: 9, y: 2 })
+    expect(() => update({ x: 1 }, { q: 1 })).toThrow(
+      'The record { x = 1 } has no field "q"',
+    )
+    expect(() => update(5, { x: 1 })).toThrow("Cannot update fields of 5")
+  })
+})
