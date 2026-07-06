@@ -146,6 +146,28 @@ describe("runtime guards", () => {
   })
 })
 
+describe("toText", () => {
+  test("converts values for text and is arity-checked like any builtin", () => {
+    const program = evaluate(
+      "label n = text (toText n) 10 20\nsame = toText { x = 1 }",
+    )
+    expect((program.label as (n: number) => unknown)(42)).toEqual({
+      kind: "text",
+      value: "42",
+      x: 10,
+      y: 20,
+    })
+    expect(program.same).toBe("{ x = 1 }")
+
+    expect(() => evaluate("bad = toText 1 2")).toThrow(
+      '"toText" takes 1 argument, but got 2',
+    )
+    expect(() => evaluate("toText x = x")).toThrow(
+      '"toText" is a built-in function and cannot be redefined',
+    )
+  })
+})
+
 describe("evaluateFactory", () => {
   test("accepts a custom runtime", () => {
     const seen: number[][] = []

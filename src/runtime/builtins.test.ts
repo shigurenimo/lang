@@ -11,6 +11,7 @@ import {
   show,
   stroke,
   text,
+  toText,
 } from "./builtins"
 
 describe("show", () => {
@@ -50,18 +51,20 @@ describe("draw command validation", () => {
     expect(() => clear(5 as never)).toThrow(
       '"clear" expects a color string, but got 5',
     )
-    expect(() => text({} as never, 1, 2)).toThrow(
-      '"text" expects a string or a number, but got {}',
+    expect(() => text(42 as never, 1, 2)).toThrow(
+      '"text" expects a string, but got 42 — convert it with "toText"',
     )
   })
+})
 
-  test("text accepts numbers and renders them as strings", () => {
-    expect(text(42, 10, 20)).toEqual({
-      kind: "text",
-      value: "42",
-      x: 10,
-      y: 20,
-    })
+describe("toText", () => {
+  test("converts any value to the text the language would write", () => {
+    expect(toText(42)).toBe("42")
+    expect(toText("hi")).toBe("hi")
+    expect(toText(true)).toBe("true")
+    expect(toText(["Down", 1, 2])).toBe("(Down 1 2)")
+    expect(toText({ x: 1 })).toBe("{ x = 1 }")
+    expect(() => toText(() => 1)).toThrow('"toText" cannot convert a function')
   })
 })
 

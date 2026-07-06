@@ -48,22 +48,25 @@ export function rect(
   }
 }
 
-export function text(
-  value: string | number,
-  x: number,
-  y: number,
-): DrawCommand {
-  if (typeof value !== "string" && typeof value !== "number") {
+export function text(value: string, x: number, y: number): DrawCommand {
+  if (typeof value !== "string") {
     throw new Error(
-      `"text" expects a string or a number, but got ${show(value)}`,
+      `"text" expects a string, but got ${show(value)} — convert it with "toText"`,
     )
   }
   return {
     kind: "text",
-    value: String(value),
+    value,
     x: numberOf("text", x),
     y: numberOf("text", y),
   }
+}
+
+export function toText(value: unknown): string {
+  if (typeof value === "function") {
+    throw new Error('"toText" cannot convert a function')
+  }
+  return typeof value === "string" ? value : show(value)
 }
 
 export function noMatch(name: string, args: unknown[]): never {
@@ -92,8 +95,19 @@ function numberOf(name: string, value: unknown): number {
   return value
 }
 
-const drawBuiltins = { clear, fill, stroke, lineWidth, circle, rect, text }
+// Everything a program can call by name. The compiler resolves references
+// against this set and reads each function's .length for arity checking.
+const languageBuiltins = {
+  clear,
+  fill,
+  stroke,
+  lineWidth,
+  circle,
+  rect,
+  text,
+  toText,
+}
 
-export const builtinNames = new Set<string>(Object.keys(drawBuiltins))
+export const builtinNames = new Set<string>(Object.keys(languageBuiltins))
 
-export const builtins = { ctor, noMatch, badArity, ...ops, ...drawBuiltins }
+export const builtins = { ctor, noMatch, badArity, ...ops, ...languageBuiltins }

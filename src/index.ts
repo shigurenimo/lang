@@ -20,6 +20,7 @@ export {
   show,
   stroke,
   text,
+  toText,
 } from "./runtime/builtins"
 export { down, tick } from "./runtime/messages"
 export { flattenCommands, renderCommands } from "./runtime/render"
