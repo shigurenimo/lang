@@ -1,0 +1,9 @@
+# Claude
+/.claude/worktrees
+/.claude/*.lock
+
+# TypeScript
+/dist
+
+# Node.js
+/node_modules

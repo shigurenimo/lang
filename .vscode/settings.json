@@ -1,0 +1,24 @@
+{
+  "files.associations": {
+    "*.json": "json"
+  },
+  "files.exclude": {
+    ".agents": true,
+    "**/.wrangler": true,
+    "**/dist": true,
+    "**/node_modules": true,
+    "node_modules": true
+  },
+  "files.watcherExclude": {
+    "**/routeTree.gen.ts": true,
+    "**/route-tree.gen.ts": true
+  },
+  "files.readonlyInclude": {
+    "**/routeTree.gen.ts": true,
+    "**/route-tree.gen.ts": true
+  },
+  "search.exclude": {
+    "bun.lock": true
+  },
+  "js/ts.preferences.importModuleSpecifier": "non-relative"
+}
