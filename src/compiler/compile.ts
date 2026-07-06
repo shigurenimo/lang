@@ -65,7 +65,10 @@ function compileValueDefinition(definition: ValueDefinition) {
 function compileFunctionDefinition(definition: FunctionDefinition) {
   const arity = definition.clauses[0]?.patterns.length ?? 0
   const args = Array.from({ length: arity }, (_, index) => `$${index}`)
-  const lines = [`function ${mangle(definition.name)}(${args.join(", ")}) {`]
+  const lines = [
+    `function ${mangle(definition.name)}(${args.join(", ")}) {`,
+    `if (arguments.length !== ${arity}) runtime.badArity(${JSON.stringify(definition.name)}, ${arity}, arguments.length);`,
+  ]
 
   for (const clause of definition.clauses) {
     const checks: string[] = []

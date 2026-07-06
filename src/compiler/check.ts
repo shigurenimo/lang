@@ -1,14 +1,23 @@
-import { builtinNames } from "../runtime/builtins"
+import { builtinNames, builtins } from "../runtime/builtins"
 import type { Expression, Pattern, Program } from "./ast"
 import { isConstructorName } from "./ast"
 import { CompileError, type Position } from "./error"
 
+type Context = {
+  scope: Set<string>
+  locals: Set<string>
+  valueLines: Map<string, number>
+  arities: Map<string, number>
+}
+
 export function checkProgram(program: Program): void {
   const functions = new Set<string>()
   const valueLines = new Map<string, number>()
+  const arities = new Map<string, number>()
   for (const definition of program.definitions) {
     if (definition.kind === "function") {
       functions.add(definition.name)
+      arities.set(definition.name, definition.clauses[0]?.patterns.length ?? 0)
     } else {
       valueLines.set(definition.name, definition.line)
     }
@@ -17,98 +26,102 @@ export function checkProgram(program: Program): void {
   const defined = new Set<string>()
   for (const definition of program.definitions) {
     if (definition.kind === "value") {
-      checkExpression(
-        definition.body,
-        new Set([...functions, ...defined]),
+      checkExpression(definition.body, {
+        scope: new Set([...functions, ...defined]),
+        locals: new Set(),
         valueLines,
-      )
+        arities,
+      })
       defined.add(definition.name)
       continue
     }
 
     for (const clause of definition.clauses) {
-      const scope = new Set([...functions, ...valueLines.keys()])
+      const locals = new Set<string>()
       for (const pattern of clause.patterns) {
-        collectBindings(pattern, scope)
+        collectBindings(pattern, locals)
       }
-      checkExpression(clause.body, scope, valueLines)
+      checkExpression(clause.body, {
+        scope: new Set([...functions, ...valueLines.keys(), ...locals]),
+        locals,
+        valueLines,
+        arities,
+      })
     }
   }
 }
 
-function checkExpression(
-  expression: Expression,
-  scope: Set<string>,
-  valueLines: Map<string, number>,
-): void {
+function checkExpression(expression: Expression, context: Context): void {
   switch (expression.kind) {
     case "name":
-      checkName(expression.name, expression, scope, valueLines)
+      checkName(expression.name, expression, context)
       return
     case "number":
     case "string":
     case "boolean":
       return
     case "negate":
-      checkExpression(expression.operand, scope, valueLines)
+      checkExpression(expression.operand, context)
       return
     case "call":
-      checkExpression(expression.callee, scope, valueLines)
+      checkExpression(expression.callee, context)
+      if (expression.callee.kind === "name") {
+        checkArity(expression.callee, expression.args.length, context)
+      }
       for (const argument of expression.args) {
-        checkExpression(argument, scope, valueLines)
+        checkExpression(argument, context)
       }
       return
     case "binary":
-      checkExpression(expression.left, scope, valueLines)
-      checkExpression(expression.right, scope, valueLines)
+      checkExpression(expression.left, context)
+      checkExpression(expression.right, context)
       return
     case "if":
-      checkExpression(expression.condition, scope, valueLines)
-      checkExpression(expression.thenBranch, scope, valueLines)
-      checkExpression(expression.elseBranch, scope, valueLines)
+      checkExpression(expression.condition, context)
+      checkExpression(expression.thenBranch, context)
+      checkExpression(expression.elseBranch, context)
       return
     case "record":
       for (const field of expression.fields) {
-        checkExpression(field.value, scope, valueLines)
+        checkExpression(field.value, context)
       }
       return
     case "update":
-      if (!scope.has(expression.base)) {
+      if (!context.scope.has(expression.base)) {
         throw new CompileError(
-          `Unknown record "${expression.base}"${suggest(expression.base, scope)}`,
+          `Unknown record "${expression.base}"${suggest(expression.base, context.scope)}`,
           expression,
         )
       }
       for (const field of expression.fields) {
-        checkExpression(field.value, scope, valueLines)
+        checkExpression(field.value, context)
       }
       return
     case "field":
-      checkExpression(expression.target, scope, valueLines)
+      checkExpression(expression.target, context)
       return
     case "sequence":
       for (const item of expression.items) {
-        checkExpression(item, scope, valueLines)
+        checkExpression(item, context)
       }
       return
   }
 }
 
-function checkName(
-  name: string,
-  position: Position,
-  scope: Set<string>,
-  valueLines: Map<string, number>,
-): void {
+function checkName(name: string, position: Position, context: Context): void {
   if (name === "_") {
     throw new CompileError('"_" can only be used as a pattern', position)
   }
 
-  if (builtinNames.has(name) || isConstructorName(name) || scope.has(name)) {
+  if (
+    builtinNames.has(name) ||
+    isConstructorName(name) ||
+    context.scope.has(name)
+  ) {
     return
   }
 
-  const line = valueLines.get(name)
+  const line = context.valueLines.get(name)
   if (line !== undefined) {
     throw new CompileError(
       `"${name}" (line ${line}) is used before it is defined — move its definition up`,
@@ -117,18 +130,45 @@ function checkName(
   }
 
   throw new CompileError(
-    `Unknown name "${name}"${suggest(name, scope)}`,
+    `Unknown name "${name}"${suggest(name, context.scope)}`,
     position,
   )
 }
 
-function collectBindings(pattern: Pattern, scope: Set<string>): void {
+function checkArity(
+  callee: Extract<Expression, { kind: "name" }>,
+  got: number,
+  context: Context,
+): void {
+  const expected = expectedArity(callee.name, context)
+  if (expected !== undefined && expected !== got) {
+    throw new CompileError(
+      `"${callee.name}" takes ${expected} argument${expected === 1 ? "" : "s"}, but got ${got}`,
+      callee,
+    )
+  }
+}
+
+function expectedArity(name: string, context: Context): number | undefined {
+  if (context.locals.has(name)) {
+    return undefined
+  }
+
+  if (builtinNames.has(name)) {
+    const builtin = (builtins as Record<string, unknown>)[name]
+    return typeof builtin === "function" ? builtin.length : undefined
+  }
+
+  return context.arities.get(name)
+}
+
+function collectBindings(pattern: Pattern, names: Set<string>): void {
   if (pattern.kind === "name") {
-    scope.add(pattern.name)
+    names.add(pattern.name)
   }
   if (pattern.kind === "constructor") {
     for (const argument of pattern.args) {
-      collectBindings(argument, scope)
+      collectBindings(argument, names)
     }
   }
 }

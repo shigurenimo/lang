@@ -89,6 +89,15 @@ describe("evaluate", () => {
     expect(program.eq).toBe("a=b")
   })
 
+  test("passes functions as values and checks their arity at runtime", () => {
+    const program = evaluate("f x y = x\napply g = g 1 2")
+    expect((program.apply as (g: unknown) => number)(program.f)).toBe(1)
+
+    expect(() => evaluate("f x y = x\napply g = g 1\nmain = apply f")).toThrow(
+      '"f" takes 2 arguments, but got 1',
+    )
+  })
+
   test("explains when no pattern matches, showing the arguments", () => {
     const program = evaluate("half (Even n) = n / 2")
     const half = program.half as (value: unknown) => number

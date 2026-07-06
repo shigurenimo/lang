@@ -363,6 +363,13 @@ function parsePattern(state: State, bound: Set<string>): Pattern {
       return { kind: "constructor", name: token.value, args: [] }
     }
 
+    if (builtinNames.has(token.value)) {
+      throw new CompileError(
+        `"${token.value}" is a built-in function and cannot be used as a pattern name`,
+        token,
+      )
+    }
+
     if (bound.has(token.value)) {
       throw new CompileError(
         `"${token.value}" is already bound in this pattern`,

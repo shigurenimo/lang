@@ -66,8 +66,14 @@ export function noMatch(name: string, args: unknown[]): never {
   )
 }
 
+export function badArity(name: string, expected: number, got: number): never {
+  throw new Error(
+    `"${name}" takes ${expected} argument${expected === 1 ? "" : "s"}, but got ${got}`,
+  )
+}
+
 const drawBuiltins = { clear, fill, stroke, lineWidth, circle, rect, text }
 
 export const builtinNames = new Set<string>(Object.keys(drawBuiltins))
 
-export const builtins = { ctor, noMatch, ...drawBuiltins }
+export const builtins = { ctor, noMatch, badArity, ...drawBuiltins }

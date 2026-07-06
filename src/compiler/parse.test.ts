@@ -156,6 +156,12 @@ describe("parsePatterns", () => {
     )
   })
 
+  test("rejects builtin names as pattern names", () => {
+    expect(() => parsePatterns("f circle")).toThrow(
+      '"circle" is a built-in function and cannot be used as a pattern name',
+    )
+  })
+
   test("rejects lowercase constructor patterns and unclosed parens", () => {
     expect(() => parsePatterns("f (tick x)")).toThrow("Constructor names")
     expect(() => parsePatterns("f (Tick x")).toThrow(
@@ -261,6 +267,23 @@ double x = x * 2 # doubled
     expect(() => parseProgram("circle x = x")).toThrow(
       '"circle" is a built-in function and cannot be redefined',
     )
+  })
+
+  test("checks the number of arguments of every resolvable call", () => {
+    expect(() => parseProgram("view m = circle m.x m.y")).toThrow(
+      '"circle" takes 3 arguments, but got 2',
+    )
+    expect(() => parseProgram("f x y = x\nmain = f 1")).toThrow(
+      '"f" takes 2 arguments, but got 1',
+    )
+    expect(() => parseProgram("f x = x\nmain = f 1 2")).toThrow(
+      '"f" takes 1 argument, but got 2',
+    )
+  })
+
+  test("skips the arity check when a pattern name shadows a function", () => {
+    const source = "f x y = x\napply g = g 1 2\nmain = apply f"
+    expect(parseProgram(source).definitions).toHaveLength(3)
   })
 
   test("explains indentation problems", () => {
