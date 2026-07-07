@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A custom programming language that compiles to JavaScript, with a 2D canvas runtime for interactive graphics. The language uses pattern matching, indentation-based blocks, and an Elm-like architecture (init/update/view).
 
+The human-facing language tour and error-message catalog live in README.md — keep it in sync when changing syntax, builtins, or error messages. The grammar's source of truth is `src/compiler/parse.ts` and its tests.
+
+Design rules that override "just add it": keep the language and compiler small, and never let a mistake pass silently — every new primitive needs a runtime guard (`src/runtime/ops.ts`) or a compile-time check (`src/compiler/check.ts`), plus a test asserting its exact error message.
+
 ## Commands
 
 - **Build:** `bun run build` (uses tsdown)

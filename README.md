@@ -1,0 +1,160 @@
+# lang
+
+A tiny programming language for interactive 2D canvas graphics. Programs follow
+the Elm architecture (`init` / `update` / `view`), compile to plain JavaScript,
+and run in the browser with no dependencies.
+
+The whole implementation — tokenizer, parser, checker, code generator, and
+runtime — is small enough to read in an afternoon.
+
+```
+init =
+  { x = 200, y = 200, vx = 120 }
+
+update (Tick dt) m =
+  { m with x = m.x + m.vx * dt / 1000 }
+
+update (Down x y) m =
+  { m with x = x, y = y }
+
+view m =
+  clear "#1a1a2e"
+  fill "#e94560"
+  circle m.x m.y 20
+```
+
+Open [demo.html](demo.html) for a running example (a bouncing ball you can
+click).
+
+## Design
+
+Two rules drive everything:
+
+1. **Small.** Few syntax forms, few builtins, no configuration. If a feature
+   can be left out, it is.
+2. **Nothing fails silently.** There is no static type system, but every
+   primitive validates its inputs at runtime, so any mistake stops the program
+   at the exact line it happens — with a message that shows the offending
+   value the way you would have written it.
+
+```
+Line 2: Unknown name "circl". Did you mean "circle"?
+
+  2 |   circl m.x m.y 20
+        ^
+```
+
+Mistakes that JavaScript would let through are errors here:
+
+| You write | You get |
+|---|---|
+| `"a" + 1` | `"+" expects numbers, but got "a"` |
+| `1 / 0` | `Cannot divide 1 by zero` |
+| `if score then ...` | `"if" expects true or false, but got 42` |
+| `m.speling` | `The record { x = 1 } has no field "speling"` |
+| `{ m with q = 1 }` (no `q`) | `The record { x = 1 } has no field "q"` |
+| `text 42 10 20` | `"text" expects a string, but got 42 — convert it with "toText"` |
+| `update (Tick dt) m` on a click | `No pattern of "update" matched: (Down 10 20), { x = 200 }` |
+| `double 1 2` | `"double" takes 1 argument, but got 2` |
+
+`==` compares records and constructor values structurally:
+`{ x = 1 } == { x = 1 }` is `true`.
+
+## Language tour
+
+**Definitions** bind a name to a value or a function. Names start with a
+lowercase letter. `#` starts a comment.
+
+```
+greeting = "hello"   # a value
+double x = x * 2     # a function
+add x y = x + y
+```
+
+**Functions pattern-match.** Write one clause per case; the first matching
+clause wins. Patterns can be names, `_`, literals (`1`, `-2`, `"hi"`, `true`),
+or constructors.
+
+```
+fact 0 = 1
+fact n = n * fact (n - 1)
+
+bounce (Tick dt) m = { m with x = m.x + dt }
+bounce (Down x y) m = { m with x = x, y = y }
+```
+
+**Constructors** are capitalized names and need no declaration: `Tick 16`,
+`Down 10 20`, `Ready`. They carry data and are taken apart by pattern
+matching.
+
+**Records** hold named fields. `{ r with … }` copies a record with some
+fields replaced (the fields must already exist).
+
+```
+init = { x = 200, y = 200 }
+moved = { init with x = 100 }
+answer = init.x + init.y
+```
+
+**Expressions**: numbers, strings, `true` / `false`, arithmetic
+(`+ - * /`), comparison (`< > ==`), unary minus, and
+`if … then … else …` (an expression, always with both branches).
+
+```
+sign n = if n < 0 then -1 else 1
+```
+
+**Drawing.** `view` returns draw commands. An indented block of several
+expressions becomes a list, so a view body is just commands in order:
+`clear color`, `fill color`, `stroke color`, `lineWidth n`,
+`circle x y r`, `rect x y w h`, `text s x y`. Use `toText` to display
+non-string values.
+
+```
+view m =
+  clear "#111"
+  fill "#6cf"
+  circle m.x m.y 20
+  text (toText m.x) 10 390
+```
+
+**The loop.** `init` is the starting model. `update message model` returns
+the next model; messages are `Tick dt` (each animation frame, dt in ms) and
+`Down x y` (pointer down). `view model` returns what to draw.
+
+## Running a program
+
+```html
+<canvas id="c" width="400" height="400"></canvas>
+<script type="module">
+  import { evaluate, start } from "./dist/index.mjs"
+
+  const program = evaluate(sourceCode)
+  start(document.getElementById("c"), program, { pointer: true, animate: true })
+</script>
+```
+
+`evaluate(source)` compiles and returns the program's bindings; compile
+errors throw with line, column, and a source excerpt. `start(canvas,
+program, options)` runs the loop and returns `{ dispatch, render, getModel,
+stop }`.
+
+## Development
+
+```sh
+bun test         # run the test suite
+bun run check    # type-check (tsc, strict)
+bun run build    # bundle to dist/ (tsdown)
+bun run format   # lint & format (biome)
+```
+
+Architecture notes for working on the compiler live in
+[CLAUDE.md](CLAUDE.md).
+
+## Non-goals (so far)
+
+- **Static types** — the runtime guards above catch every type mismatch, at
+  the cost of catching them at runtime. A type checker would triple the size
+  of the compiler; if that trade ever changes, it changes deliberately.
+- **Lists, lambdas, local bindings, nested indentation** — the language grows
+  a form only when a real program needs it.
