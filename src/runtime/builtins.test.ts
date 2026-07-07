@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
 import {
+  abs,
   circle,
+  clamp,
   clear,
   ctor,
   fill,
@@ -74,6 +76,46 @@ describe("toText", () => {
     expect(toText(["Down", 1, 2])).toBe("(Down 1 2)")
     expect(toText({ x: 1 })).toBe("{ x = 1 }")
     expect(() => toText(() => 1)).toThrow('"toText" cannot convert a function')
+  })
+})
+
+describe("abs", () => {
+  test("returns the magnitude of a number", () => {
+    expect(abs(5)).toBe(5)
+    expect(abs(-3)).toBe(3)
+    expect(abs(0)).toBe(0)
+  })
+
+  test("rejects a non-number with the offending value", () => {
+    expect(() => abs("a" as never)).toThrow(
+      '"abs" expects a number, but got "a"',
+    )
+  })
+})
+
+describe("clamp", () => {
+  test("keeps a value within low and high", () => {
+    expect(clamp(5, 0, 3)).toBe(3)
+    expect(clamp(-1, 0, 3)).toBe(0)
+    expect(clamp(2, 0, 3)).toBe(2)
+  })
+
+  test("rejects a non-number argument with the offending value", () => {
+    expect(() => clamp("a" as never, 0, 3)).toThrow(
+      '"clamp" expects a number, but got "a"',
+    )
+    expect(() => clamp(1, "b" as never, 3)).toThrow(
+      '"clamp" expects a number, but got "b"',
+    )
+    expect(() => clamp(1, 0, "c" as never)).toThrow(
+      '"clamp" expects a number, but got "c"',
+    )
+  })
+
+  test("rejects low greater than high", () => {
+    expect(() => clamp(2, 5, 1)).toThrow(
+      '"clamp" needs low <= high, but got 5 and 1',
+    )
   })
 })
 

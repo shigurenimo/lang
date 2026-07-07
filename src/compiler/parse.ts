@@ -240,7 +240,7 @@ function parsePrimary(state: State): Expression {
 
   if (token.type === "symbol") {
     if (token.value === "-") {
-      return { kind: "negate", operand: parseField(state) }
+      return { kind: "negate", operand: parseCall(state) }
     }
 
     if (token.value === "(") {

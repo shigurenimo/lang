@@ -103,11 +103,15 @@ answer = init.x + init.y
 (`+ - * /`), comparison (`< > ==`), unary minus, and
 `if … then … else …` (an expression, always with both branches). `+` adds two
 numbers or joins two strings — the operands must be the same type; the other
-operators are numbers only.
+operators are numbers only. Unary minus binds looser than a function call, so
+`-abs x` means `-(abs x)`; write `f (-1)` to pass a negative argument.
 
 ```
 sign n = if n < 0 then -1 else 1
 ```
+
+`abs n` gives the magnitude of a number and `clamp value low high` keeps a
+number within a range (`low` must not exceed `high`).
 
 **Drawing.** `view` returns draw commands. An indented block of several
 expressions becomes a list, so a view body is just commands in order:

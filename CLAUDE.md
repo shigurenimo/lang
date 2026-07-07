@@ -36,7 +36,7 @@ Key convention: identifiers starting with uppercase are constructors (`src/compi
 
 ### Runtime
 
-- **Builtins** (`src/runtime/builtins.ts`): Drawing primitives (clear, fill, stroke, lineWidth, circle, rect, text) that produce `DrawCommand` objects and validate their arguments, and `toText` for explicit value-to-string conversion (`text` accepts only strings). Plus `ctor` for tagged values, `noMatch` (pattern-failure error), and `badArity`.
+- **Builtins** (`src/runtime/builtins.ts`): Drawing primitives (clear, fill, stroke, lineWidth, circle, rect, text) that produce `DrawCommand` objects and validate their arguments, and `toText` for explicit value-to-string conversion (`text` accepts only strings). Numeric helpers `abs` and `clamp` (guarded like every primitive). Plus `ctor` for tagged values, `noMatch` (pattern-failure error), and `badArity`.
 - **Ops** (`src/runtime/ops.ts`): Type-guarded implementations of every operator. Compiled code never uses raw JS operators: `- * / < >` require numbers (division by zero throws), `+` adds two numbers or concatenates two strings (mixed operands throw), `if` requires a boolean, `==` compares structurally (functions are rejected), field access and `{ r with … }` require the field to exist. The language has no static type system by design — these guards make every type mismatch fail loudly at the point it happens instead.
 - **Show** (`src/runtime/show.ts`): Pretty-printer used by all runtime error messages (`(Tick 16)`, `{ x = 1 }`).
 - **Render** (`src/runtime/render.ts`): Flattens nested `DrawValue` arrays, rejects values that are not draw commands, and dispatches `DrawCommand`s to a canvas 2D context.

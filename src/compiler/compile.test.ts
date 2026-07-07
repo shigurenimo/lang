@@ -74,6 +74,15 @@ describe("evaluate", () => {
     expect((program.flip as (x: number) => number)(5)).toBe(-4)
   })
 
+  test("unary minus negates the whole call, not just the callee", () => {
+    const program = evaluate(
+      "absOf n = if n < 0 then -n else n\nflip b = -absOf b",
+    )
+    const flip = program.flip as (b: number) => number
+    expect(flip(5)).toBe(-5)
+    expect(flip(-3)).toBe(-3)
+  })
+
   test("matches boolean and negative number patterns", () => {
     const program = evaluate(
       'pick true = "yes"\npick false = "no"\nsign -1 = "neg"\nsign _ = "other"',
@@ -185,6 +194,17 @@ describe("toText", () => {
     )
     expect(() => evaluate("toText x = x")).toThrow(
       '"toText" is a built-in function and cannot be redefined',
+    )
+  })
+})
+
+describe("abs and clamp", () => {
+  test("clamp and abs work end to end and guard their inputs", () => {
+    const program = evaluate("v = clamp (abs (-5)) 0 3")
+    expect(program.v).toBe(3)
+
+    expect(() => evaluate('bad = abs "a"')).toThrow(
+      '"abs" expects a number, but got "a"',
     )
   })
 })

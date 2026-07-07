@@ -65,6 +65,23 @@ describe("parseExpression", () => {
     })
   })
 
+  test("unary minus negates the whole call, not just the callee", () => {
+    expect(parseExpression("-absOf b.vy")).toMatchObject({
+      kind: "negate",
+      operand: {
+        kind: "call",
+        callee: { kind: "name", name: "absOf" },
+        args: [
+          {
+            kind: "field",
+            target: { kind: "name", name: "b" },
+            name: "vy",
+          },
+        ],
+      },
+    })
+  })
+
   test("parses if, records, updates and empty records", () => {
     expect(parseExpression("if x == 1 then 2 else 3")).toMatchObject({
       kind: "if",
@@ -288,6 +305,9 @@ double x = x * 2 # doubled
     )
     expect(() => parseProgram("f x = x\nmain = f 1 2")).toThrow(
       '"f" takes 1 argument, but got 2',
+    )
+    expect(() => parseProgram("v = clamp 1 2")).toThrow(
+      '"clamp" takes 3 arguments, but got 2',
     )
   })
 

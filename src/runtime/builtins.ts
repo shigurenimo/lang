@@ -69,6 +69,22 @@ export function toText(value: unknown): string {
   return typeof value === "string" ? value : show(value)
 }
 
+export function abs(value: number): number {
+  return Math.abs(numberOf("abs", value))
+}
+
+export function clamp(value: number, low: number, high: number): number {
+  const v = numberOf("clamp", value)
+  const lo = numberOf("clamp", low)
+  const hi = numberOf("clamp", high)
+  if (lo > hi) {
+    throw new Error(
+      `"clamp" needs low <= high, but got ${show(lo)} and ${show(hi)}`,
+    )
+  }
+  return v < lo ? lo : v > hi ? hi : v
+}
+
 export function noMatch(name: string, args: unknown[]): never {
   const wildcards = args.map(() => "_").join(" ")
   throw new Error(
@@ -107,6 +123,8 @@ const languageBuiltins = {
   rect,
   text,
   toText,
+  abs,
+  clamp,
 }
 
 export const builtinNames = new Set<string>(Object.keys(languageBuiltins))
