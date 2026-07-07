@@ -33,6 +33,33 @@ describe("renderCommands", () => {
     ])
   })
 
+  test("unknown characters render the fallback box, visibly, without throwing", () => {
+    const calls: string[] = []
+    const context = {
+      canvas: { width: 256, height: 256 },
+      fillStyle: "",
+      fillRect: (x: number, y: number, width: number, height: number) =>
+        calls.push(`${x},${y},${width},${height}`),
+    }
+
+    // 改行や絵文字などグリフ表にない文字は □ (14px) として見える形で描かれる
+    renderCommands(context, [text("\n", 0, 0)])
+    expect(calls).toHaveLength(14)
+  })
+
+  test("sprite rows may be ragged — each row rasterizes independently", () => {
+    const calls: string[] = []
+    const context = {
+      canvas: { width: 256, height: 256 },
+      fillStyle: "",
+      fillRect: (x: number, y: number, width: number, height: number) =>
+        calls.push(`${x},${y},${width},${height}`),
+    }
+
+    renderCommands(context, [sprite(["X", "XXX"], 0, 0)])
+    expect(calls).toEqual(["0,0,1,1", "0,1,1,1", "1,1,1,1", "2,1,1,1"])
+  })
+
   test("rounds fractional coordinates and rasterizes text as pixels", () => {
     const calls: string[] = []
     const context = {

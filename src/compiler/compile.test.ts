@@ -346,6 +346,19 @@ describe("abs and clamp", () => {
   })
 })
 
+describe("program shape at runtime", () => {
+  test("an update with the wrong arity dies loudly at the first dispatch", () => {
+    const program = evaluate('init = 0\nupdate m = m\nview m = clear "#000"')
+    const update = program.update as (
+      message: unknown,
+      model: unknown,
+    ) => unknown
+    expect(() => update(ctor("Tick", 16), 0)).toThrow(
+      '"update" takes 1 argument, but got 2',
+    )
+  })
+})
+
 describe("frozen-random guard", () => {
   test("indirect random calls during value definition fail at evaluate time", () => {
     expect(() => evaluate("helper x = random 0 x\nv = helper 5")).toThrow(

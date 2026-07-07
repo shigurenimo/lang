@@ -13,6 +13,7 @@ import {
   mod,
   noMatch,
   random,
+  range,
   rect,
   show,
   sin,
@@ -132,6 +133,20 @@ describe("textWidth", () => {
     expect(() => textWidth(5 as never)).toThrow(
       '"textWidth" expects a string, but got 5',
     )
+  })
+})
+
+describe("range", () => {
+  test("steps by one from fractional starts — floats are legal bounds", () => {
+    expect(range(1.5, 4)).toEqual([1.5, 2.5, 3.5])
+    expect(range(3, 1)).toEqual([])
+  })
+})
+
+describe("mod", () => {
+  test("euclidean remainder works on fractional numbers", () => {
+    expect(mod(5.5, 2)).toBe(1.5)
+    expect(mod(-1.5, 4)).toBe(2.5)
   })
 })
 
