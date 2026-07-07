@@ -104,6 +104,31 @@ describe("start", () => {
     expect(() => runtime.render()).not.toThrow()
   })
 
+  test("honors the program's screen declaration", () => {
+    const context = { canvas: { width: 0, height: 0 }, fillRect: () => {} }
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => context,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+
+    start(canvas, { init: 0, view: () => [], screen: 128 })
+    expect(canvas.width).toBe(128)
+    expect(canvas.height).toBe(128)
+
+    start(canvas, { init: 0, view: () => [] })
+    expect(canvas.width).toBe(256)
+
+    expect(() =>
+      start(canvas, { init: 0, view: () => [], screen: 100 }),
+    ).toThrow('"screen" must be 64, 128, or 256, but got 100')
+    expect(() =>
+      start(canvas, { init: 0, view: () => [], screen: "big" }),
+    ).toThrow('"screen" must be 64, 128, or 256, but got "big"')
+  })
+
   test("scales pointer coordinates by the CSS display size", () => {
     const downs: Array<[number, number]> = []
     const handler: { current?: (event: any) => void } = {}

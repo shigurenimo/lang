@@ -2,8 +2,10 @@
 
 A tiny programming language for interactive 2D pixel graphics. Programs follow
 the Elm architecture (`init` / `update` / `view`), compile to plain JavaScript,
-and draw on a fixed 256x256 pixel screen — fantasy-console style. The display
-scales with CSS; the logical resolution never changes.
+and draw on a fixed pixel screen — fantasy-console style. The screen is
+256x256 by default; a program can declare `screen = 128` (or 64) to pick a
+chunkier grid. The display scales with CSS; the logical resolution never
+changes while running.
 
 The whole implementation — tokenizer, parser, checker, code generator, and
 runtime — is small enough to read in an afternoon.
@@ -39,9 +41,9 @@ view m =
   misses end the game. When a helper needs extra state (the pad position, the
   frame's `dt`), it recurses over the list instead of reaching for a lambda —
   that is the idiom here.
-- [wave.html](wave.html) — generative art: two layers of breathing squares on a
-  256x256 grid, built from recursive rows and columns, a triangle wave from
-  `abs`, and wrapped time. No randomness, all rhythm.
+- [wave.html](wave.html) — generative art on a `screen = 128` grid: two
+  layers of breathing squares built from recursive rows and columns, a
+  triangle wave from `abs`, and wrapped time. No randomness, all rhythm.
 
 ## Design
 
@@ -78,11 +80,12 @@ proves it wrong.
   type would reintroduce silent failure as a feature. (Elm itself refuses
   the monad abstraction; this language goes one step further and refuses
   the chain.)
-- **No canvas fonts, no free resolution.** The screen is a fixed 256x256
-  grid and every command is rasterized to whole pixels; `text` draws a
-  built-in 4x5 bitmap font out of rects. Canvas fonts are antialiased and
-  arbitrary resolutions invite subpixel smudge — with one fixed grid, crisp
-  is a property of the engine, not a discipline asked of every program.
+- **No canvas fonts, no free resolution.** The screen is a fixed square
+  grid — 64, 128, or 256, declared by the program — and every command is
+  rasterized to whole pixels; `text` draws a built-in 4x5 bitmap font out
+  of rects. Canvas fonts are antialiased and arbitrary resolutions invite
+  subpixel smudge — with a fixed grid, crisp is a property of the engine,
+  not a discipline asked of every program.
 - **No `let ... in`, no expression layout rules.** Locals are plain
   `name = expression` lines at the top of a block, and the last expression
   is the result. Every line still parses on its own — the line-oriented
@@ -111,6 +114,7 @@ Mistakes that JavaScript would let through are errors here:
 | `1 :: 2` | `"::" expects a list on the right, but got 2` |
 | `circle 10 10 (-3)` | `"circle" expects a size of 0 or more, but got -3` |
 | `text 42 10 20` | `"text" expects a string, but got 42 — convert it with "toText"` |
+| `screen = 100` | `"screen" must be 64, 128, or 256, but got 100` |
 | `double 1 2` | `"double" takes 1 argument, but got 2` |
 
 `==` compares records and constructor values structurally:

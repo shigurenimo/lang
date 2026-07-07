@@ -1,18 +1,24 @@
 import { CHAR_W, drawText, LINE_H } from "./font"
 import { down, tick as tickMessage } from "./messages"
 import { renderCommands } from "./render"
+import { show } from "./show"
 import {
   type CanvasContextLike,
   type CanvasLike,
   type RuntimeProgram,
   SCREEN_SIZE,
+  SCREEN_SIZES,
 } from "./types"
 
-function renderError(context: CanvasContextLike, message: string) {
+function renderError(
+  context: CanvasContextLike,
+  screen: number,
+  message: string,
+) {
   context.fillStyle = "#7f1d1d"
-  context.fillRect?.(0, 0, SCREEN_SIZE, SCREEN_SIZE)
+  context.fillRect?.(0, 0, screen, screen)
   context.fillStyle = "#ffffff"
-  const columns = Math.max(1, Math.floor((SCREEN_SIZE - 8) / CHAR_W))
+  const columns = Math.max(1, Math.floor((screen - 8) / CHAR_W))
   let y = 6
   for (const paragraph of message.split("\n")) {
     for (
@@ -48,9 +54,13 @@ export function start<Model>(
     throw new Error("2d context is not available")
   }
 
-  // 論理解像度は常に SCREEN_SIZE。表示サイズは CSS に任せる
-  canvas.width = SCREEN_SIZE
-  canvas.height = SCREEN_SIZE
+  // 論理解像度はプログラムの screen 宣言で決まる。表示サイズは CSS に任せる
+  const screen = program.screen ?? SCREEN_SIZE
+  if (typeof screen !== "number" || !SCREEN_SIZES.has(screen)) {
+    throw new Error(`"screen" must be 64, 128, or 256, but got ${show(screen)}`)
+  }
+  canvas.width = screen
+  canvas.height = screen
 
   const resolvedOptions = {
     animate: options.animate ?? false,
@@ -67,6 +77,7 @@ export function start<Model>(
     } catch (error) {
       renderError(
         context,
+        screen,
         error instanceof Error ? error.message : String(error),
       )
       throw error
