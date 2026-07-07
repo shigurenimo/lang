@@ -28,6 +28,15 @@ describe("arithmetic guards", () => {
     )
   })
 
+  test("hints at parentheses when an operator receives a function", () => {
+    expect(() => sub(() => 1, 1)).toThrow(
+      '"-" expects numbers, but got <function> — if you meant a negative argument, write the call like f (-1)',
+    )
+    expect(() => neg(() => 1)).toThrow(
+      '"-" expects a number, but got <function> — if you meant a negative argument, write the call like f (-1)',
+    )
+  })
+
   test("reject division by zero", () => {
     expect(() => div(1, 0)).toThrow("Cannot divide 1 by zero")
     expect(() => div(0, 0)).toThrow("Cannot divide 0 by zero")

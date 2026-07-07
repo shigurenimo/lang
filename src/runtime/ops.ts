@@ -43,7 +43,11 @@ export function gt(left: unknown, right: unknown): boolean {
 
 export function neg(value: unknown): number {
   if (typeof value !== "number") {
-    throw new Error(`"-" expects a number, but got ${show(value)}`)
+    const hint =
+      typeof value === "function"
+        ? " — if you meant a negative argument, write the call like f (-1)"
+        : ""
+    throw new Error(`"-" expects a number, but got ${show(value)}${hint}`)
   }
   return -value
 }
@@ -107,7 +111,13 @@ export function update(
 
 function num(operator: string, value: unknown): number {
   if (typeof value !== "number") {
-    throw new Error(`"${operator}" expects numbers, but got ${show(value)}`)
+    const hint =
+      typeof value === "function"
+        ? " — if you meant a negative argument, write the call like f (-1)"
+        : ""
+    throw new Error(
+      `"${operator}" expects numbers, but got ${show(value)}${hint}`,
+    )
   }
   return value
 }

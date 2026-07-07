@@ -55,7 +55,8 @@ Mistakes that JavaScript would let through are errors here:
 | `m.speling` | `The record { x = 1 } has no field "speling"` |
 | `{ m with q = 1 }` (no `q`) | `The record { x = 1 } has no field "q"` |
 | `text 42 10 20` | `"text" expects a string, but got 42 — convert it with "toText"` |
-| `update (Tick dt) m` on a click | `No pattern of "update" matched: (Down 10 20), { x = 200 }` |
+| `update (Tick dt) m` on a click | `No pattern of "update" matched: (Down 10 20), { x = 200 } — add a final clause like "update _ _ = ..." to handle the rest` |
+| `f -1` (meaning `f (-1)`) | `"-" expects numbers, but got <function> — if you meant a negative argument, write the call like f (-1)` |
 | `double 1 2` | `"double" takes 1 argument, but got 2` |
 
 `==` compares records and constructor values structurally:
@@ -124,7 +125,10 @@ view m =
 
 **The loop.** `init` is the starting model. `update message model` returns
 the next model; messages are `Tick dt` (each animation frame, dt in ms) and
-`Down x y` (pointer down). `view model` returns what to draw.
+`Down x y` (pointer down). `view model` returns what to draw. `update` must
+match every message it receives; to ignore the ones you don't handle (a click
+in a `Tick`-only program, say), end with a catch-all clause like
+`update _ m = m`.
 
 ## Running a program
 

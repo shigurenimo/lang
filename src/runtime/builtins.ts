@@ -70,8 +70,9 @@ export function toText(value: unknown): string {
 }
 
 export function noMatch(name: string, args: unknown[]): never {
+  const wildcards = args.map(() => "_").join(" ")
   throw new Error(
-    `No pattern of "${name}" matched: ${args.map(show).join(", ")}`,
+    `No pattern of "${name}" matched: ${args.map(show).join(", ")} — add a final clause like "${name} ${wildcards} = ..." to handle the rest`,
   )
 }
 

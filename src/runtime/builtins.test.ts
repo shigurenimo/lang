@@ -29,9 +29,18 @@ describe("show", () => {
 })
 
 describe("noMatch", () => {
-  test("throws a readable error", () => {
+  test("throws a readable error with a catch-all hint", () => {
     expect(() => noMatch("update", [["Down", 1, 2], { x: 0 }])).toThrow(
       'No pattern of "update" matched: (Down 1 2), { x = 0 }',
+    )
+  })
+
+  test("suggests a final clause with one wildcard per argument", () => {
+    expect(() => noMatch("update", [["Down", 1, 2], { x: 0 }])).toThrow(
+      'No pattern of "update" matched: (Down 1 2), { x = 0 } — add a final clause like "update _ _ = ..." to handle the rest',
+    )
+    expect(() => noMatch("half", [["Odd", 3]])).toThrow(
+      'No pattern of "half" matched: (Odd 3) — add a final clause like "half _ = ..." to handle the rest',
     )
   })
 })

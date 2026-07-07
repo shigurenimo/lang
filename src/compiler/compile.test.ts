@@ -103,7 +103,7 @@ describe("evaluate", () => {
     const half = program.half as (value: unknown) => number
     expect(half(["Even", 4])).toBe(2)
     expect(() => half(["Odd", 3])).toThrow(
-      'No pattern of "half" matched: (Odd 3)',
+      'No pattern of "half" matched: (Odd 3) — add a final clause like "half _ = ..." to handle the rest',
     )
   })
 })
@@ -117,6 +117,12 @@ describe("runtime guards", () => {
       '"-" expects a number, but got "a"',
     )
     expect(() => evaluate("bad = 1 / 0")).toThrow("Cannot divide 1 by zero")
+  })
+
+  test("hints at parentheses when a call is parsed as subtraction of a function", () => {
+    expect(() => evaluate("f x = x\nv = f -1")).toThrow(
+      '"-" expects numbers, but got <function> — if you meant a negative argument, write the call like f (-1)',
+    )
   })
 
   test("rejects non-boolean if conditions", () => {
