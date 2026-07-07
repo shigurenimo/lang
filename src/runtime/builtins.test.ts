@@ -5,13 +5,19 @@ import {
   circle,
   clamp,
   clear,
+  cos,
   ctor,
   fill,
-  lineWidth,
+  floor,
+  frame,
+  mod,
   noMatch,
+  random,
   rect,
   show,
-  stroke,
+  sin,
+  sprite,
+  sqrt,
   toText,
 } from "./builtins"
 
@@ -127,6 +133,129 @@ describe("clamp", () => {
   })
 })
 
+describe("floor", () => {
+  test("rounds toward negative infinity", () => {
+    expect(floor(2.9)).toBe(2)
+    expect(floor(-1.1)).toBe(-2)
+  })
+
+  test("rejects a non-number", () => {
+    expect(() => floor("a" as never)).toThrow(
+      '"floor" expects a number, but got "a"',
+    )
+  })
+})
+
+describe("mod", () => {
+  test("returns a non-negative euclidean remainder", () => {
+    expect(mod(7, 3)).toBe(1)
+    expect(mod(-1, 4)).toBe(3)
+    expect(mod(-5, 4)).toBe(3)
+  })
+
+  test("rejects a zero divisor", () => {
+    expect(() => mod(5, 0)).toThrow(
+      '"mod" expects a non-zero divisor, but got 0',
+    )
+  })
+
+  test("rejects a non-number", () => {
+    expect(() => mod("a" as never, 3)).toThrow(
+      '"mod" expects a number, but got "a"',
+    )
+  })
+})
+
+describe("sin and cos", () => {
+  test("work in degrees", () => {
+    expect(sin(90)).toBeCloseTo(1)
+    expect(sin(0)).toBeCloseTo(0)
+    expect(cos(0)).toBeCloseTo(1)
+    expect(cos(180)).toBeCloseTo(-1)
+  })
+
+  test("reject non-numbers", () => {
+    expect(() => sin("a" as never)).toThrow(
+      '"sin" expects a number, but got "a"',
+    )
+    expect(() => cos("a" as never)).toThrow(
+      '"cos" expects a number, but got "a"',
+    )
+  })
+})
+
+describe("sqrt", () => {
+  test("returns the square root", () => {
+    expect(sqrt(9)).toBe(3)
+    expect(sqrt(0)).toBe(0)
+  })
+
+  test("rejects a negative input", () => {
+    expect(() => sqrt(-1)).toThrow('"sqrt" expects 0 or more, but got -1')
+  })
+
+  test("rejects a non-number", () => {
+    expect(() => sqrt("a" as never)).toThrow(
+      '"sqrt" expects a number, but got "a"',
+    )
+  })
+})
+
+describe("random", () => {
+  test("stays within [lo, hi)", () => {
+    for (let i = 0; i < 1000; i += 1) {
+      const value = random(2, 5)
+      expect(value).toBeGreaterThanOrEqual(2)
+      expect(value).toBeLessThan(5)
+    }
+  })
+
+  test("returns lo when lo equals hi", () => {
+    expect(random(4, 4)).toBe(4)
+  })
+
+  test("rejects low greater than high", () => {
+    expect(() => random(5, 1)).toThrow(
+      '"random" needs low <= high, but got 5 and 1',
+    )
+  })
+
+  test("rejects a non-number", () => {
+    expect(() => random("a" as never, 5)).toThrow(
+      '"random" expects a number, but got "a"',
+    )
+  })
+})
+
+describe("sprite", () => {
+  test("builds a sprite command from a list of strings", () => {
+    expect(sprite(["X.", ".X"], 3, 4)).toEqual({
+      kind: "sprite",
+      rows: ["X.", ".X"],
+      x: 3,
+      y: 4,
+    })
+  })
+
+  test("rejects rows that are not a list", () => {
+    expect(() => sprite(5 as never, 0, 0)).toThrow(
+      '"sprite" expects a list of strings, but got 5',
+    )
+  })
+
+  test("rejects a non-string row with the offending value", () => {
+    expect(() => sprite(["X", 5] as never, 0, 0)).toThrow(
+      '"sprite" expects a list of strings, but got 5',
+    )
+  })
+
+  test("rejects a non-number coordinate", () => {
+    expect(() => sprite(["X"], "a" as never, 0)).toThrow(
+      '"sprite" expects a number, but got "a"',
+    )
+  })
+})
+
 describe("draw commands", () => {
   test("clear", () => {
     expect(clear("#000")).toEqual({ kind: "clear", color: "#000" })
@@ -136,12 +265,20 @@ describe("draw commands", () => {
     expect(fill("#fff")).toEqual({ kind: "fill", color: "#fff" })
   })
 
-  test("stroke", () => {
-    expect(stroke("#f00")).toEqual({ kind: "stroke", color: "#f00" })
+  test("frame", () => {
+    expect(frame(1, 2, 10, 5)).toEqual({
+      kind: "frame",
+      x: 1,
+      y: 2,
+      width: 10,
+      height: 5,
+    })
   })
 
-  test("lineWidth", () => {
-    expect(lineWidth(3)).toEqual({ kind: "lineWidth", value: 3 })
+  test("frame rejects a negative size", () => {
+    expect(() => frame(0, 0, -1, 5)).toThrow(
+      '"frame" expects a size of 0 or more, but got -1',
+    )
   })
 
   test("circle", () => {

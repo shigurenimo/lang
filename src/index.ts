@@ -13,16 +13,22 @@ export {
   builtins,
   circle,
   clear,
+  cos,
   ctor,
   fill,
-  lineWidth,
+  floor,
+  frame,
+  mod,
+  random,
   rect,
   show,
-  stroke,
+  sin,
+  sprite,
+  sqrt,
   text,
   toText,
 } from "./runtime/builtins"
-export { down, tick } from "./runtime/messages"
+export { down, press, release, tick } from "./runtime/messages"
 export { flattenCommands, renderCommands } from "./runtime/render"
 export { start } from "./runtime/start"
 export type * from "./runtime/types"

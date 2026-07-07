@@ -1,5 +1,5 @@
 import { CHAR_W, drawText, LINE_H } from "./font"
-import { down, tick as tickMessage } from "./messages"
+import { down, press, release, tick as tickMessage } from "./messages"
 import { renderCommands } from "./render"
 import { show } from "./show"
 import {
@@ -35,6 +35,29 @@ function renderError(
 type StartOptions = {
   animate?: boolean
   pointer?: boolean
+  keys?: boolean
+}
+
+// ブラウザのキー名を言語が扱う短い名前へ。配送しないキーは null
+const NAMED_KEYS: Record<string, string> = {
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  ArrowUp: "up",
+  ArrowDown: "down",
+  " ": "space",
+  Enter: "enter",
+  Escape: "escape",
+}
+
+function normalizeKey(key: string): string | null {
+  const named = NAMED_KEYS[key]
+  if (named !== undefined) {
+    return named
+  }
+  if (key.length === 1) {
+    return key.toLowerCase()
+  }
+  return null
 }
 
 export function start<Model>(
@@ -65,6 +88,7 @@ export function start<Model>(
   const resolvedOptions = {
     animate: options.animate ?? false,
     pointer: options.pointer ?? true,
+    keys: options.keys ?? true,
   }
   let model = program.init
   let frame = -1
@@ -116,6 +140,23 @@ export function start<Model>(
     dispatch(down(x, y))
   }
 
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.repeat) {
+      return
+    }
+    const key = normalizeKey(event.key)
+    if (key !== null) {
+      dispatch(press(key))
+    }
+  }
+
+  const handleKeyUp = (event: KeyboardEvent) => {
+    const key = normalizeKey(event.key)
+    if (key !== null) {
+      dispatch(release(key))
+    }
+  }
+
   const handleAnimationFrame = (time: number) => {
     const dt = previousTime === 0 ? 0 : time - previousTime
     previousTime = time
@@ -129,6 +170,16 @@ export function start<Model>(
 
   if (resolvedOptions.pointer) {
     canvas.addEventListener?.("pointerdown", handlePointerDown)
+  }
+
+  // globalThis に addEventListener が無い環境 (テスト等) では黙って購読を諦める
+  const keysActive =
+    resolvedOptions.keys &&
+    typeof globalThis.addEventListener === "function" &&
+    typeof globalThis.removeEventListener === "function"
+  if (keysActive) {
+    globalThis.addEventListener("keydown", handleKeyDown)
+    globalThis.addEventListener("keyup", handleKeyUp)
   }
 
   if (resolvedOptions.animate) {
@@ -152,6 +203,10 @@ export function start<Model>(
       }
       if (resolvedOptions.pointer) {
         canvas.removeEventListener?.("pointerdown", handlePointerDown)
+      }
+      if (keysActive) {
+        globalThis.removeEventListener("keydown", handleKeyDown)
+        globalThis.removeEventListener("keyup", handleKeyUp)
       }
     },
   }

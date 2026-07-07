@@ -55,6 +55,43 @@ describe("evaluate", () => {
     ])
   })
 
+  test("draws a sprite from a list of strings", () => {
+    const program = evaluate(
+      [
+        'heart = [".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.."]',
+        "view m =",
+        '  clear "#000"',
+        '  fill "#f43f5e"',
+        "  sprite heart 10 10",
+      ].join("\n"),
+    ) as { view: (model: unknown) => unknown[] }
+
+    expect(program.view(0)).toEqual([
+      { kind: "clear", color: "#000" },
+      { kind: "fill", color: "#f43f5e" },
+      {
+        kind: "sprite",
+        rows: [".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.."],
+        x: 10,
+        y: 10,
+      },
+    ])
+  })
+
+  test("pattern-matches Press and Release keyboard messages", () => {
+    const program = evaluate(
+      [
+        "update (Press key) m = key",
+        'update (Release _) m = "up"',
+        "update _ m = m",
+      ].join("\n"),
+    ) as { update: (message: unknown, model: unknown) => unknown }
+
+    expect(program.update(ctor("Press", "left"), "none")).toBe("left")
+    expect(program.update(ctor("Release", "left"), "none")).toBe("up")
+    expect(program.update(ctor("Tick", 16), "none")).toBe("none")
+  })
+
   test("supports names that are reserved words in JavaScript", () => {
     const program = evaluate("new = 1\nclass = new + 1\nreturn x = x + class")
     expect(program.new).toBe(1)

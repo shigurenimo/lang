@@ -28,14 +28,6 @@ export function fill(color: string): DrawCommand {
   return { kind: "fill", color: colorOf("fill", color) }
 }
 
-export function stroke(color: string): DrawCommand {
-  return { kind: "stroke", color: colorOf("stroke", color) }
-}
-
-export function lineWidth(value: number): DrawCommand {
-  return { kind: "lineWidth", value: numberOf("lineWidth", value) }
-}
-
 export function circle(x: number, y: number, radius: number): DrawCommand {
   return {
     kind: "circle",
@@ -57,6 +49,40 @@ export function rect(
     y: numberOf("rect", y),
     width: sizeOf("rect", width),
     height: sizeOf("rect", height),
+  }
+}
+
+export function frame(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): DrawCommand {
+  return {
+    kind: "frame",
+    x: numberOf("frame", x),
+    y: numberOf("frame", y),
+    width: sizeOf("frame", width),
+    height: sizeOf("frame", height),
+  }
+}
+
+export function sprite(rows: unknown, x: number, y: number): DrawCommand {
+  if (!Array.isArray(rows)) {
+    throw new Error(`"sprite" expects a list of strings, but got ${show(rows)}`)
+  }
+  for (const row of rows) {
+    if (typeof row !== "string") {
+      throw new Error(
+        `"sprite" expects a list of strings, but got ${show(row)}`,
+      )
+    }
+  }
+  return {
+    kind: "sprite",
+    rows: rows as string[],
+    x: numberOf("sprite", x),
+    y: numberOf("sprite", y),
   }
 }
 
@@ -95,6 +121,49 @@ export function clamp(value: number, low: number, high: number): number {
     )
   }
   return v < lo ? lo : v > hi ? hi : v
+}
+
+export function floor(value: number): number {
+  return Math.floor(numberOf("floor", value))
+}
+
+// ユークリッド剰余。結果は常に 0 以上なので負値でも安全にラップできる
+export function mod(a: number, b: number): number {
+  const x = numberOf("mod", a)
+  const y = numberOf("mod", b)
+  if (y === 0) {
+    throw new Error(`"mod" expects a non-zero divisor, but got ${show(y)}`)
+  }
+  return ((x % y) + y) % y
+}
+
+// 度数法。sin 90 == 1 と読める方が図形を置くときに直感的
+export function sin(degrees: number): number {
+  return Math.sin((numberOf("sin", degrees) * Math.PI) / 180)
+}
+
+export function cos(degrees: number): number {
+  return Math.cos((numberOf("cos", degrees) * Math.PI) / 180)
+}
+
+export function sqrt(value: number): number {
+  const n = numberOf("sqrt", value)
+  if (n < 0) {
+    throw new Error(`"sqrt" expects 0 or more, but got ${show(n)}`)
+  }
+  return Math.sqrt(n)
+}
+
+// 意図的な不純。書き味を優先し update の純粋性を手放している (README 設計節参照)
+export function random(low: number, high: number): number {
+  const lo = numberOf("random", low)
+  const hi = numberOf("random", high)
+  if (lo > hi) {
+    throw new Error(
+      `"random" needs low <= high, but got ${show(lo)} and ${show(hi)}`,
+    )
+  }
+  return lo + Math.random() * (hi - lo)
 }
 
 export function map(f: (x: unknown) => unknown, list: unknown[]): unknown[] {
@@ -184,14 +253,20 @@ function sizeOf(name: string, value: unknown): number {
 const languageBuiltins = {
   clear,
   fill,
-  stroke,
-  lineWidth,
   circle,
   rect,
+  frame,
+  sprite,
   text,
   toText,
   abs,
   clamp,
+  floor,
+  mod,
+  sin,
+  cos,
+  sqrt,
+  random,
   map,
   filter,
   length,

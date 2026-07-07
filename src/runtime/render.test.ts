@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { circle, clear, fill, rect, text } from "./builtins"
+import { circle, clear, fill, frame, rect, sprite, text } from "./builtins"
 import { renderCommands } from "./render"
 
 describe("renderCommands", () => {
@@ -48,5 +48,51 @@ describe("renderCommands", () => {
     // "I" のグリフは 1px 矩形の集まりとして描かれる
     expect(calls.length).toBeGreaterThan(5)
     expect(calls.slice(1).every((c) => c.endsWith(",1,1"))).toBe(true)
+  })
+
+  test("rasterizes a frame as four 1px integer rects", () => {
+    const calls: string[] = []
+    const context = {
+      canvas: { width: 256, height: 256 },
+      fillStyle: "",
+      fillRect: (x: number, y: number, width: number, height: number) =>
+        calls.push(`${x},${y},${width},${height}`),
+    }
+
+    renderCommands(context, [fill("#fff"), frame(2, 3, 10, 5)])
+
+    expect(calls).toEqual([
+      "2,3,10,1", // top
+      "2,7,10,1", // bottom
+      "2,3,1,5", // left
+      "11,3,1,5", // right
+    ])
+  })
+
+  test("draws only X cells of a sprite in the current fill color", () => {
+    const calls: string[] = []
+    const context = {
+      canvas: { width: 256, height: 256 },
+      fillStyle: "",
+      fillRect: (x: number, y: number, width: number, height: number) =>
+        calls.push(`${x},${y},${width},${height}`),
+    }
+
+    renderCommands(context, [fill("#f43f5e"), sprite([".X.", "X.X"], 10, 20)])
+
+    expect(context.fillStyle).toBe("#f43f5e")
+    expect(calls).toEqual(["11,20,1,1", "10,21,1,1", "12,21,1,1"])
+  })
+
+  test("rejects sprite rows with unexpected characters at draw time", () => {
+    const context = {
+      canvas: { width: 256, height: 256 },
+      fillStyle: "",
+      fillRect: () => {},
+    }
+
+    expect(() => renderCommands(context, sprite(["Xo"], 0, 0))).toThrow(
+      '"sprite" rows may only contain "X", "." or spaces, but got "o"',
+    )
   })
 })

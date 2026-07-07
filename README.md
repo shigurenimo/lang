@@ -80,6 +80,17 @@ proves it wrong.
   type would reintroduce silent failure as a feature. (Elm itself refuses
   the monad abstraction; this language goes one step further and refuses
   the chain.)
+- **`random` is deliberately impure.** It is the one builtin that breaks
+  `update`'s purity: calling `random lo hi` twice gives two different numbers,
+  so a program's output is no longer a pure function of its messages. This is
+  a chosen trade — a game that wants a scattered starfield or a random spawn
+  reads far better calling `random` where it needs a number than threading a
+  seed through every model. It follows from "not an FP language": purity is a
+  tool here, not a law. The cost is that deterministic replay and time-travel
+  debugging are off the table while it stays this way; if a program ever needs
+  them, `random` gets replaced by a seeded generator carried in the model
+  (`Random.step`-style), not patched. Recorded so the swap is a decision, not
+  a surprise.
 - **No canvas fonts, no free resolution.** The screen is a fixed square
   grid — 64, 128, or 256, declared by the program — and every command is
   rasterized to whole pixels; `text` draws a built-in 4x5 bitmap font out
@@ -116,6 +127,10 @@ Mistakes that JavaScript would let through are errors here:
 | `text 42 10 20` | `"text" expects a string, but got 42 — convert it with "toText"` |
 | `screen = 100` | `"screen" must be 64, 128, or 256, but got 100` |
 | `double 1 2` | `"double" takes 1 argument, but got 2` |
+| `mod 5 0` | `"mod" expects a non-zero divisor, but got 0` |
+| `sqrt (-1)` | `"sqrt" expects 0 or more, but got -1` |
+| `random 5 1` | `"random" needs low <= high, but got 5 and 1` |
+| `sprite ["Xo"] 0 0` | `"sprite" rows may only contain "X", "." or spaces, but got "o"` |
 
 `==` compares records and constructor values structurally:
 `{ x = 1 } == { x = 1 }` is `true`.
@@ -201,11 +216,34 @@ sign n = if n < 0 then -1 else 1
 `abs n` gives the magnitude of a number and `clamp value low high` keeps a
 number within a range (`low` must not exceed `high`).
 
+**Numbers.** `floor n` rounds toward negative infinity. `sqrt n` needs `n >= 0`.
+`mod a b` is the *euclidean* remainder — the result is always `0` or more, so
+`mod (-1) 4` is `3`, which is what you want when wrapping a position around the
+screen. `sin d` and `cos d` take *degrees*, so `sin 90` is `1`. `random lo hi`
+returns a float in `[lo, hi)` (so `lo` is possible, `hi` is not; `lo == hi`
+returns `lo`). It is the one impure builtin — for a whole number combine it with
+`floor`, as in `floor (random 0 5)` for one of `0..4`.
+
 **Drawing.** `view` returns draw commands. An indented block of several
 expressions becomes a list, so a view body is just commands in order:
-`clear color`, `fill color`, `stroke color`, `lineWidth n`,
-`circle x y r`, `rect x y w h`, `text s x y`. Use `toText` to display
-non-string values.
+`clear color`, `fill color`, `circle x y r`, `rect x y w h` (a filled
+rectangle), `frame x y w h` (a 1px outline in the current fill color),
+`sprite rows x y` (a dot-image), and `text s x y`. Use `toText` to display
+non-string values. `text` draws a 4x5 bitmap font and has no lowercase glyphs,
+so lowercase letters render as their uppercase form.
+
+`sprite` takes a list of equal-length strings and paints one pixel per `"X"`
+cell in the current fill color; `"."` and spaces are transparent. Any other
+character stops the program.
+
+```
+heart = [".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.."]
+
+view m =
+  clear "#000"
+  fill "#f43f5e"
+  sprite heart 10 10
+```
 
 ```
 view m =
@@ -216,11 +254,15 @@ view m =
 ```
 
 **The loop.** `init` is the starting model. `update message model` returns
-the next model; messages are `Tick dt` (each animation frame, dt in ms) and
-`Down x y` (pointer down). `view model` returns what to draw. `update` must
-match every message it receives; to ignore the ones you don't handle (a click
-in a `Tick`-only program, say), end with a catch-all clause like
-`update _ m = m`.
+the next model; messages are `Tick dt` (each animation frame, dt in ms),
+`Down x y` (pointer down), and `Press key` / `Release key` (a keyboard key
+went down or up). The key is a short lowercase string: arrows are `"left"`,
+`"right"`, `"up"`, `"down"`; named keys are `"space"`, `"enter"`, `"escape"`;
+single characters come through lowercased (`"a"`, `"1"`). Held-key OS repeats
+and lone modifier keys (Shift, Ctrl, …) are not delivered. `view model`
+returns what to draw. `update` must match every message it receives; to ignore
+the ones you don't handle (a keypress in a `Tick`-only program, say), end with
+a catch-all clause like `update _ m = m`.
 
 ## Running a program
 
@@ -237,8 +279,11 @@ in a `Tick`-only program, say), end with a catch-all clause like
 `evaluate(source)` compiles and returns the program's bindings; compile
 errors throw with line, column, and a source excerpt. `start(canvas,
 program, options)` runs the loop and returns `{ dispatch, render, getModel,
-stop }`. A runtime error in `update` or `view` is drawn onto the canvas as
-well as thrown, so a mistake is visible without opening the console.
+stop }`. Options are `animate` (default off), `pointer` (default on), and
+`keys` (default on — subscribes to keyboard events on the page). `stop`
+unsubscribes from everything. A runtime error in `update` or `view` is drawn
+onto the canvas as well as thrown, so a mistake is visible without opening the
+console.
 
 ## Development
 
@@ -254,8 +299,8 @@ Architecture notes for working on the compiler live in
 
 ## Non-goals (so far)
 
-- **Lambdas, nested indentation, keyboard events, random numbers** — the
-  language grows a form only when a real program needs it. Lists and local
-  bindings graduated this way; these have not yet.
+- **Lambdas, nested indentation** — the language grows a form only when a real
+  program needs it. Lists, local bindings, keyboard events (`Press`/`Release`),
+  and `random` graduated this way; these have not yet.
 - The permanent refusals (static types, FP abstraction, monads) are design
   decisions, recorded above.

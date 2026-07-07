@@ -197,6 +197,104 @@ describe("start", () => {
     expect(downs).toEqual([[100, 200]])
   })
 
+  test("subscribes to keyboard events and normalizes key names", () => {
+    const originalAdd = globalThis.addEventListener
+    const originalRemove = globalThis.removeEventListener
+    const listeners = new Map<string, (event: any) => void>()
+    globalThis.addEventListener = ((type: string, listener: any) => {
+      listeners.set(type, listener)
+    }) as typeof globalThis.addEventListener
+    globalThis.removeEventListener = ((type: string) => {
+      listeners.delete(type)
+    }) as typeof globalThis.removeEventListener
+
+    try {
+      const messages: Array<[string, string]> = []
+      const canvas = {
+        width: 256,
+        height: 256,
+        getContext: () => context,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }
+      const context = {
+        canvas: { width: 256, height: 256 },
+        fillStyle: "",
+        fillRect: () => {},
+      }
+
+      const runtime = start(canvas, {
+        init: 0,
+        update: (message: unknown, model: number) => {
+          if (
+            isCtorValue(message) &&
+            (message.$ === "Press" || message.$ === "Release")
+          ) {
+            messages.push([message.$, message.args[0] as string])
+          }
+          return model
+        },
+        view: () => [],
+      })
+
+      expect(listeners.has("keydown")).toBe(true)
+      expect(listeners.has("keyup")).toBe(true)
+
+      listeners.get("keydown")?.({ key: "ArrowLeft" })
+      listeners.get("keydown")?.({ key: " " })
+      listeners.get("keydown")?.({ key: "A" })
+      // OS リピートは配送しない
+      listeners.get("keydown")?.({ key: "b", repeat: true })
+      // 修飾キー単体は配送しない
+      listeners.get("keydown")?.({ key: "Shift" })
+      listeners.get("keyup")?.({ key: "ArrowLeft" })
+
+      expect(messages).toEqual([
+        ["Press", "left"],
+        ["Press", "space"],
+        ["Press", "a"],
+        ["Release", "left"],
+      ])
+
+      runtime.stop()
+      expect(listeners.has("keydown")).toBe(false)
+      expect(listeners.has("keyup")).toBe(false)
+    } finally {
+      globalThis.addEventListener = originalAdd
+      globalThis.removeEventListener = originalRemove
+    }
+  })
+
+  test("does not subscribe to keyboard events when keys is false", () => {
+    const originalAdd = globalThis.addEventListener
+    const listeners = new Set<string>()
+    globalThis.addEventListener = ((type: string) => {
+      listeners.add(type)
+    }) as typeof globalThis.addEventListener
+
+    try {
+      const context = {
+        canvas: { width: 256, height: 256 },
+        fillStyle: "",
+        fillRect: () => {},
+      }
+      const canvas = {
+        width: 256,
+        height: 256,
+        getContext: () => context,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }
+
+      start(canvas, { init: 0, view: () => [] }, { keys: false })
+
+      expect(listeners.has("keydown")).toBe(false)
+      expect(listeners.has("keyup")).toBe(false)
+    } finally {
+      globalThis.addEventListener = originalAdd
+    }
+  })
+
   test("draws runtime errors to the canvas and rethrows", () => {
     const calls: string[] = []
     const context = {

@@ -16,10 +16,10 @@ export function renderCommands(context: CanvasContextLike, value: DrawValue) {
 const commandKinds = new Set<DrawCommand["kind"]>([
   "clear",
   "fill",
-  "stroke",
-  "lineWidth",
   "circle",
   "rect",
+  "frame",
+  "sprite",
   "text",
 ])
 
@@ -53,12 +53,6 @@ function renderCommand(context: CanvasContextLike, command: DrawCommand) {
     case "fill":
       context.fillStyle = command.color
       return
-    case "stroke":
-      context.strokeStyle = command.color
-      return
-    case "lineWidth":
-      context.lineWidth = command.value
-      return
     case "circle": {
       const x = Math.round(command.x)
       const y = Math.round(command.y)
@@ -77,6 +71,34 @@ function renderCommand(context: CanvasContextLike, command: DrawCommand) {
         Math.round(command.height),
       )
       return
+    case "frame": {
+      const x = Math.round(command.x)
+      const y = Math.round(command.y)
+      const width = Math.round(command.width)
+      const height = Math.round(command.height)
+      context.fillRect?.(x, y, width, 1)
+      context.fillRect?.(x, y + height - 1, width, 1)
+      context.fillRect?.(x, y, 1, height)
+      context.fillRect?.(x + width - 1, y, 1, height)
+      return
+    }
+    case "sprite": {
+      const originX = Math.round(command.x)
+      const originY = Math.round(command.y)
+      command.rows.forEach((row, dy) => {
+        for (let dx = 0; dx < row.length; dx += 1) {
+          const cell = row[dx]
+          if (cell === "X") {
+            context.fillRect?.(originX + dx, originY + dy, 1, 1)
+          } else if (cell !== "." && cell !== " ") {
+            throw new Error(
+              `"sprite" rows may only contain "X", "." or spaces, but got "${cell}"`,
+            )
+          }
+        }
+      })
+      return
+    }
     case "text":
       drawText(context, command.value, command.x, command.y)
       return
