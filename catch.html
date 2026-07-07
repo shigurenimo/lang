@@ -8,14 +8,17 @@
 <script type="text/lang" id="src">
 # pixel catch — click to move the pad, catch the falling pixels
 
-init =
+freshGame =
   { drops = [], pad = 112, t = 0, timer = 0, score = 0, missed = 0 }
+
+init = freshGame
 
 update (Tick dt) m =
   if m.missed > 4 then m else step dt m
 
+# ゲームオーバー中のクリックはリスタート
 update (Down x _) m =
-  { m with pad = clamp (x - 16) 0 224 }
+  if m.missed > 4 then freshGame else { m with pad = clamp (x - 16) 0 224 }
 
 step dt m =
   moved = fall dt m.drops
@@ -71,12 +74,25 @@ drawDrop d = rect d.x (snap d.y) 8 8
 snap y = if y < 0 then -8 else y - modBy 8 y
 
 marks 0 = []
-marks n = rect (264 - n * 12) 8 8 8 :: marks (n - 1)
+marks n = rect (256 - n * 12) 8 8 8 :: marks (n - 1)
 
+# ドクロ + スコアバー。クリックでリスタート
 endView m =
   clear "#1a0505"
+  fill "#f8fafc"
+  skull
   fill "#4ade80"
-  rect 0 124 (clamp (m.score * 4) 0 256) 8
+  rect 0 168 (clamp (m.score * 4) 0 256) 8
+
+skull =
+  rect 116 88 24 8
+  rect 108 96 40 8
+  rect 108 104 8 8
+  rect 124 104 8 8
+  rect 140 104 8 8
+  rect 108 112 40 8
+  rect 116 120 8 8
+  rect 132 120 8 8
 </script>
 <script type="module">
   import { evaluate, start } from './dist/index.mjs'
