@@ -81,8 +81,18 @@ describe("parseExpression", () => {
 
     expect(parseExpression("{ m with x = 1 }")).toMatchObject({
       kind: "update",
-      base: "m",
+      base: { kind: "name", name: "m" },
       fields: [{ name: "x", value: { kind: "number", value: 1 } }],
+    })
+
+    expect(parseExpression("{ m.p with x = 2 }")).toMatchObject({
+      kind: "update",
+      base: {
+        kind: "field",
+        target: { kind: "name", name: "m" },
+        name: "p",
+      },
+      fields: [{ name: "x", value: { kind: "number", value: 2 } }],
     })
 
     expect(parseExpression("{}")).toMatchObject({ kind: "record", fields: [] })
@@ -309,7 +319,7 @@ double x = x * 2 # doubled
       'Unknown name "somethingElse"',
     )
     expect(() => parseProgram("f m = { q with x = 1 }")).toThrow(
-      'Unknown record "q"',
+      'Unknown name "q"',
     )
     expect(() => parseProgram("init = _")).toThrow(
       '"_" can only be used as a pattern',
@@ -326,6 +336,34 @@ double x = x * 2 # doubled
   test("allows recursion and forward references between functions", () => {
     const source = "fact 0 = 1\nfact n = n * fact (n - 1)\nmain = fact 5"
     expect(parseProgram(source).definitions).toHaveLength(2)
+  })
+
+  test("rejects calling a value that can never be a function", () => {
+    expect(() => parseProgram("v = 5 10 20")).toThrow(
+      "Cannot call a number like a function — if you meant a negative argument, wrap it in parentheses like (f (-5))",
+    )
+    expect(() => parseProgram("v = circle -5 10 20")).toThrow(
+      "Cannot call a number like a function — if you meant a negative argument, wrap it in parentheses like (f (-5))",
+    )
+    expect(() => parseProgram('v = "hi" 1')).toThrow(
+      "Cannot call a string like a function",
+    )
+  })
+
+  test("still allows calling names, calls, fields and if results", () => {
+    expect(
+      parseProgram("f x = x\ng h = (if true then f else h) 1").definitions,
+    ).toHaveLength(2)
+  })
+
+  test("updates a record through a field path", () => {
+    const program = parseProgram(
+      "m = { p = { x = 1 } }\nv = { m.p with x = 2 }",
+    )
+    expect(program.definitions).toHaveLength(2)
+    expect(() =>
+      parseProgram("m = { p = { x = 1 } }\nv = { m.p x = 2 }"),
+    ).toThrow('Expected "with"')
   })
 
   test("shows the offending line with a caret", () => {

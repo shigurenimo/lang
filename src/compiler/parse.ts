@@ -174,6 +174,7 @@ function parseBinary(state: State, minPrecedence: number): Expression {
 }
 
 function parseCall(state: State): Expression {
+  const start = peek(state)
   const callee = parseField(state)
 
   if (!startsExpression(peek(state))) {
@@ -185,7 +186,13 @@ function parseCall(state: State): Expression {
     args.push(parseField(state))
   }
 
-  return { kind: "call", callee, args }
+  return {
+    kind: "call",
+    callee,
+    args,
+    line: start?.line ?? 0,
+    column: start?.column ?? 0,
+  }
 }
 
 function parseField(state: State): Expression {
@@ -258,19 +265,31 @@ function parseRecord(state: State): Expression {
 
   const first = expectIdentifier(state, "a field name or a record to update")
 
+  // Read an optional field path (`m.p.q`) off the leading identifier so a
+  // record update can start from a nested field, not just a bare name.
+  let base: Expression = {
+    kind: "name",
+    name: first.value,
+    line: first.line,
+    column: first.column,
+  }
+  let hasPath = false
+  while (matchSymbol(state, ".")) {
+    hasPath = true
+    base = { kind: "field", target: base, name: expectFieldName(state) }
+  }
+
   if (matchKeyword(state, "with")) {
     const fields = [parseRecordField(state)]
     while (matchSymbol(state, ",")) {
       fields.push(parseRecordField(state))
     }
     expectSymbol(state, "}")
-    return {
-      kind: "update",
-      base: first.value,
-      line: first.line,
-      column: first.column,
-      fields,
-    }
+    return { kind: "update", base, fields }
+  }
+
+  if (hasPath) {
+    fail(state, 'Expected "with"')
   }
 
   if (first.value === "__proto__") {

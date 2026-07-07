@@ -120,7 +120,7 @@ export function compileExpression(expression: Expression): string {
     case "record":
       return `({${compileFields(expression.fields)}})`
     case "update":
-      return `runtime.update(${mangle(expression.base)}, {${compileFields(expression.fields)}})`
+      return `runtime.update(${compileExpression(expression.base)}, {${compileFields(expression.fields)}})`
     case "field":
       return `runtime.field(${compileExpression(expression.target)}, ${JSON.stringify(expression.name)})`
     case "sequence":

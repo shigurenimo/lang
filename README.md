@@ -48,7 +48,8 @@ Mistakes that JavaScript would let through are errors here:
 
 | You write | You get |
 |---|---|
-| `"a" + 1` | `"+" expects numbers, but got "a"` |
+| `"a" + 1` | `"+" expects two numbers or two strings, but got "a" and 1` |
+| `5 10 20` | `Cannot call a number like a function` |
 | `1 / 0` | `Cannot divide 1 by zero` |
 | `if score then ...` | `"if" expects true or false, but got 42` |
 | `m.speling` | `The record { x = 1 } has no field "speling"` |
@@ -88,7 +89,8 @@ bounce (Down x y) m = { m with x = x, y = y }
 matching.
 
 **Records** hold named fields. `{ r with … }` copies a record with some
-fields replaced (the fields must already exist).
+fields replaced (the fields must already exist). The base can be a field path,
+so you can update a nested record: `{ m.p with x = 2 }`.
 
 ```
 init = { x = 200, y = 200 }
@@ -98,7 +100,9 @@ answer = init.x + init.y
 
 **Expressions**: numbers, strings, `true` / `false`, arithmetic
 (`+ - * /`), comparison (`< > ==`), unary minus, and
-`if … then … else …` (an expression, always with both branches).
+`if … then … else …` (an expression, always with both branches). `+` adds two
+numbers or joins two strings — the operands must be the same type; the other
+operators are numbers only.
 
 ```
 sign n = if n < 0 then -1 else 1

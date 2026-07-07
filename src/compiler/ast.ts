@@ -38,7 +38,13 @@ export type Expression =
   | { kind: "string"; value: string }
   | { kind: "boolean"; value: boolean }
   | { kind: "negate"; operand: Expression }
-  | { kind: "call"; callee: Expression; args: Expression[] }
+  | {
+      kind: "call"
+      callee: Expression
+      args: Expression[]
+      line: number
+      column: number
+    }
   | { kind: "binary"; operator: string; left: Expression; right: Expression }
   | {
       kind: "if"
@@ -47,13 +53,7 @@ export type Expression =
       elseBranch: Expression
     }
   | { kind: "record"; fields: RecordField[] }
-  | {
-      kind: "update"
-      base: string
-      line: number
-      column: number
-      fields: RecordField[]
-    }
+  | { kind: "update"; base: Expression; fields: RecordField[] }
   | { kind: "field"; target: Expression; name: string }
   | { kind: "sequence"; items: Expression[] }
 

@@ -4,8 +4,16 @@ import { show } from "./show"
 // these instead of the raw JavaScript operators, so a type mismatch fails
 // loudly at the moment it happens instead of silently coercing.
 
-export function add(left: unknown, right: unknown): number {
-  return num("+", left) + num("+", right)
+export function add(left: unknown, right: unknown): number | string {
+  if (typeof left === "number" && typeof right === "number") {
+    return left + right
+  }
+  if (typeof left === "string" && typeof right === "string") {
+    return left + right
+  }
+  throw new Error(
+    `"+" expects two numbers or two strings, but got ${show(left)} and ${show(right)}`,
+  )
 }
 
 export function sub(left: unknown, right: unknown): number {

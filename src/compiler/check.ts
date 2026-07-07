@@ -64,6 +64,7 @@ function checkExpression(expression: Expression, context: Context): void {
       checkExpression(expression.operand, context)
       return
     case "call":
+      checkCallee(expression)
       checkExpression(expression.callee, context)
       if (expression.callee.kind === "name") {
         checkArity(expression.callee, expression.args.length, context)
@@ -87,12 +88,7 @@ function checkExpression(expression: Expression, context: Context): void {
       }
       return
     case "update":
-      if (!context.scope.has(expression.base)) {
-        throw new CompileError(
-          `Unknown record "${expression.base}"${suggest(expression.base, context.scope)}`,
-          expression,
-        )
-      }
+      checkExpression(expression.base, context)
       for (const field of expression.fields) {
         checkExpression(field.value, context)
       }
@@ -133,6 +129,45 @@ function checkName(name: string, position: Position, context: Context): void {
     `Unknown name "${name}"${suggest(name, context.scope)}`,
     position,
   )
+}
+
+// Rejects calling a value that can never be a function — `5 10 20` parses as a
+// call with a number callee, which would otherwise fail as a raw JS error.
+function checkCallee(call: Extract<Expression, { kind: "call" }>): void {
+  const noun = uncallableNoun(call.callee.kind)
+  if (noun === undefined) {
+    return
+  }
+
+  const hint =
+    call.callee.kind === "number"
+      ? " — if you meant a negative argument, wrap it in parentheses like (f (-5))"
+      : ""
+  throw new CompileError(`Cannot call ${noun} like a function${hint}`, {
+    line: call.line,
+    column: call.column,
+  })
+}
+
+function uncallableNoun(kind: Expression["kind"]): string | undefined {
+  switch (kind) {
+    case "number":
+      return "a number"
+    case "string":
+      return "a string"
+    case "boolean":
+      return "a boolean"
+    case "record":
+    case "update":
+      return "a record"
+    case "sequence":
+      return "a list"
+    case "negate":
+    case "binary":
+      return "the result of an operator"
+    default:
+      return undefined
+  }
 }
 
 function checkArity(

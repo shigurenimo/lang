@@ -14,12 +14,18 @@ describe("arithmetic guards", () => {
   })
 
   test("reject non-numbers with the offending value", () => {
-    expect(() => add("a", 1)).toThrow('"+" expects numbers, but got "a"')
     expect(() => sub(1, ["Tick", 16])).toThrow(
       '"-" expects numbers, but got (Tick 16)',
     )
     expect(() => lt(true, 1)).toThrow('"<" expects numbers, but got true')
     expect(() => neg("a")).toThrow('"-" expects a number, but got "a"')
+  })
+
+  test("+ also concatenates strings, but only same-typed operands", () => {
+    expect(add("a", "b")).toBe("ab")
+    expect(() => add("a", 1)).toThrow(
+      '"+" expects two numbers or two strings, but got "a" and 1',
+    )
   })
 
   test("reject division by zero", () => {

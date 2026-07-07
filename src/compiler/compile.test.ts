@@ -111,7 +111,7 @@ describe("evaluate", () => {
 describe("runtime guards", () => {
   test("rejects operators on wrong types at the moment they run", () => {
     expect(() => evaluate('bad = "a" + 1')).toThrow(
-      '"+" expects numbers, but got "a"',
+      '"+" expects two numbers or two strings, but got "a" and 1',
     )
     expect(() => evaluate('bad = -"a"')).toThrow(
       '"-" expects a number, but got "a"',
@@ -143,6 +143,21 @@ describe("runtime guards", () => {
     expect(() => setQ({ x: 1 })).toThrow(
       'The record { x = 1 } has no field "q"',
     )
+  })
+
+  test("updates a record through a field path", () => {
+    const flat = evaluate("m = { p = { x = 1 } }\nv = { m.p with x = 2 }")
+    expect(flat.v).toEqual({ x: 2 })
+
+    const nested = evaluate(
+      "m = { p = { x = 1 } }\nv = { m with p = { m.p with x = 2 } }",
+    )
+    expect(nested.v).toEqual({ p: { x: 2 } })
+  })
+
+  test("concatenates strings with +", () => {
+    const program = evaluate('v = "score: " + toText 42')
+    expect(program.v).toBe("score: 42")
   })
 })
 
