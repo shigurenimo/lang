@@ -5,16 +5,21 @@ import {
   circle,
   clamp,
   clear,
+  contains,
   cos,
   ctor,
   fill,
   floor,
+  fold,
   frame,
+  max,
+  min,
   mod,
   noMatch,
   random,
   range,
   rect,
+  round,
   show,
   sin,
   sprite,
@@ -132,6 +137,47 @@ describe("textWidth", () => {
   test("rejects a non-string with the offending value", () => {
     expect(() => textWidth(5 as never)).toThrow(
       '"textWidth" expects a string, but got 5',
+    )
+  })
+})
+
+describe("min / max / round", () => {
+  test("compute on finite numbers and reject everything else", () => {
+    expect(min(3, 7)).toBe(3)
+    expect(max(3, 7)).toBe(7)
+    expect(round(2.5)).toBe(3)
+    expect(round(-2.5)).toBe(-2)
+    expect(() => min("a" as never, 1)).toThrow(
+      '"min" expects a number, but got "a"',
+    )
+    expect(() => round(Number.POSITIVE_INFINITY)).toThrow(
+      '"round" expects a finite number, but got Infinity',
+    )
+  })
+})
+
+describe("fold", () => {
+  test("reduces left with (accumulated, item) and guards its arguments", () => {
+    const add = (a: unknown, b: unknown) => (a as number) + (b as number)
+    expect(fold(add, 0, [1, 2, 3, 4])).toBe(10)
+    expect(fold(add, 100, [])).toBe(100)
+    expect(() => fold(5 as never, 0, [])).toThrow(
+      '"fold" expects a function, but got 5',
+    )
+    expect(() => fold(add, 0, 5 as never)).toThrow(
+      '"fold" expects a list, but got 5',
+    )
+  })
+})
+
+describe("contains", () => {
+  test("finds values by structural equality", () => {
+    expect(contains(1, [3, 1, 2])).toBe(true)
+    expect(contains({ x: 1 }, [{ x: 2 }, { x: 1 }])).toBe(true)
+    expect(contains(ctor("Just", 1), [ctor("Just", 1)])).toBe(true)
+    expect(contains(5, [])).toBe(false)
+    expect(() => contains(1, 2 as never)).toThrow(
+      '"contains" expects a list, but got 2',
     )
   })
 })

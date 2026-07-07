@@ -236,6 +236,38 @@ function functionOf(name: string, value: unknown): (x: unknown) => unknown {
   return value as (x: unknown) => unknown
 }
 
+export function min(a: number, b: number): number {
+  return Math.min(numberOf("min", a), numberOf("min", b))
+}
+
+export function max(a: number, b: number): number {
+  return Math.max(numberOf("max", a), numberOf("max", b))
+}
+
+export function round(n: number): number {
+  return Math.round(numberOf("round", n))
+}
+
+// fold f start list — f は (これまでの値, 要素) の2引数。JS の reduce と同じ向き
+export function fold(
+  f: (accumulated: unknown, item: unknown) => unknown,
+  start: unknown,
+  list: unknown[],
+): unknown {
+  if (typeof f !== "function") {
+    throw new Error(`"fold" expects a function, but got ${show(f)}`)
+  }
+  return listOf("fold", list).reduce(
+    (accumulated, item) => f(accumulated, item),
+    start,
+  )
+}
+
+// 構造比較 (==) でリストに値が含まれるか
+export function contains(value: unknown, list: unknown[]): boolean {
+  return listOf("contains", list).some((item) => ops.eq(value, item))
+}
+
 export function noMatch(name: string, args: unknown[]): never {
   const wildcards = args.map(() => "_").join(" ")
   throw new Error(
@@ -317,6 +349,11 @@ const languageBuiltins = {
   filter,
   length,
   range,
+  min,
+  max,
+  round,
+  fold,
+  contains,
 }
 
 export const builtinNames = new Set<string>(Object.keys(languageBuiltins))

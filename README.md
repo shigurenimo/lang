@@ -208,8 +208,10 @@ answer = init.x + init.y
 
 **Lists** hold any number of values. `::` prepends (right-associative), and
 patterns take lists apart: `[]`, fixed shapes like `[a, b]`, and
-`(x :: rest)` for head and tail. `map`, `filter`, `length`, and `range` are
-built in — they take named functions, so "draw one circle per item" is a
+`(x :: rest)` for head and tail. `map`, `filter`, `fold f start list`
+(`f` receives the accumulated value then the item), `contains value list`
+(structural equality), `length`, and `range` are built in — the higher-order
+ones take named functions, so "draw one circle per item" is a
 `map` in `view`:
 
 ```
@@ -234,8 +236,10 @@ operators are numbers only. Unary minus binds looser than a function call, so
 sign n = if n < 0 then -1 else 1
 ```
 
-`abs n` gives the magnitude of a number and `clamp value low high` keeps a
-number within a range (`low` must not exceed `high`).
+`abs n` gives the magnitude, `clamp value low high` keeps a number within a
+range, `min a b` / `max a b` pick the smaller or larger, `floor` and `round`
+snap to whole numbers, `mod a b` is the euclidean remainder (never negative),
+`sin d` / `cos d` take degrees, and `sqrt` refuses negatives.
 
 **Numbers.** `floor n` rounds toward negative infinity. `sqrt n` needs `n >= 0`.
 `mod a b` is the *euclidean* remainder — the result is always `0` or more, so

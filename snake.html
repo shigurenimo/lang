@@ -47,7 +47,7 @@ stepGame m =
   eats = nh == m.food
   grown = nh :: m.body
   newBody = if eats then grown else dropLast grown
-  if member nh (tailOf newBody) then { m with dead = true, dir = d } else advance m d newBody eats
+  if contains nh (tailOf newBody) then { m with dead = true, dir = d } else advance m d newBody eats
 
 advance m d newBody eats =
   newFood = if eats then spawnFood newBody else m.food
@@ -60,7 +60,7 @@ spawnFood body = tryFood body 30
 tryFood body 0 = randomCell 0
 tryFood body n =
   c = randomCell 0
-  if member c body then tryFood body (n - 1) else c
+  if contains c body then tryFood body (n - 1) else c
 
 # 引数なしの値だとトップレベル const として一度だけ評価され、random が固定
 # されてしまう。ダミー引数を取って関数にし、呼び出すたびに再評価させる
@@ -73,9 +73,6 @@ tailOf [] = []
 dropLast [] = []
 dropLast (c :: []) = []
 dropLast (c :: rest) = c :: dropLast rest
-
-member cell [] = false
-member cell (c :: rest) = if c == cell then true else member cell rest
 
 view m = if m.dead then endView m else playView m
 
