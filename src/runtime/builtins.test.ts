@@ -18,6 +18,7 @@ import {
   sin,
   sprite,
   sqrt,
+  textWidth,
   toText,
 } from "./builtins"
 
@@ -65,7 +66,7 @@ describe("draw command validation", () => {
       '"circle" expects a number, but got "a"',
     )
     expect(() => clear(5 as never)).toThrow(
-      '"clear" expects a color string, but got 5',
+      '"clear" expects a color like "#0f172a" or "rgb(...)", but got 5',
     )
   })
 
@@ -78,6 +79,58 @@ describe("draw command validation", () => {
     )
     expect(() => rect(0, 0, 5, -2)).toThrow(
       '"rect" expects a size of 0 or more, but got -2',
+    )
+  })
+
+  test("rejects non-finite coordinates and sizes at the builtin boundary", () => {
+    expect(() => circle(Infinity, 10, 5)).toThrow(
+      '"circle" expects a finite number, but got Infinity',
+    )
+    expect(() => circle(10, 10, Infinity)).toThrow(
+      '"circle" expects a finite number, but got Infinity',
+    )
+    expect(() => rect(NaN, 0, 5, 5)).toThrow(
+      '"rect" expects a finite number, but got NaN',
+    )
+  })
+})
+
+describe("color validation", () => {
+  test("accepts hex and functional color strings", () => {
+    expect(clear("#fff")).toMatchObject({ color: "#fff" })
+    expect(clear("#0f172a")).toMatchObject({ color: "#0f172a" })
+    expect(fill("rgb(0, 5, 0)")).toMatchObject({ color: "rgb(0, 5, 0)" })
+    expect(fill("rgba(0, 0, 0, 0.5)")).toMatchObject({
+      color: "rgba(0, 0, 0, 0.5)",
+    })
+    expect(fill("hsl(200, 50%, 50%)")).toMatchObject({
+      color: "hsl(200, 50%, 50%)",
+    })
+  })
+
+  test("rejects malformed hex, named colors, and bad lengths", () => {
+    expect(() => clear("#zzz")).toThrow(
+      '"clear" expects a color like "#0f172a" or "rgb(...)", but got "#zzz"',
+    )
+    expect(() => clear("red")).toThrow(
+      '"clear" expects a color like "#0f172a" or "rgb(...)", but got "red"',
+    )
+    expect(() => clear("#12345")).toThrow(
+      '"clear" expects a color like "#0f172a" or "rgb(...)", but got "#12345"',
+    )
+  })
+})
+
+describe("textWidth", () => {
+  test("returns the bitmap-font advance width of a string", () => {
+    expect(textWidth("")).toBe(0)
+    expect(textWidth("game over")).toBe(45)
+    expect(textWidth("ab")).toBe(10)
+  })
+
+  test("rejects a non-string with the offending value", () => {
+    expect(() => textWidth(5 as never)).toThrow(
+      '"textWidth" expects a string, but got 5',
     )
   })
 })

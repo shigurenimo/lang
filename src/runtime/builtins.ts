@@ -1,3 +1,4 @@
+import { CHAR_W } from "./font"
 import * as ops from "./ops"
 import { show } from "./show"
 import type { DrawCommand, TaggedValue } from "./types"
@@ -105,6 +106,14 @@ export function toText(value: unknown): string {
     throw new Error('"toText" cannot convert a function')
   }
   return typeof value === "string" ? value : show(value)
+}
+
+// text と同じ 4x5 フォントの送り幅。文字列を中央寄せするときの手計算を消す
+export function textWidth(value: unknown): number {
+  if (typeof value !== "string") {
+    throw new Error(`"textWidth" expects a string, but got ${show(value)}`)
+  }
+  return value.length * CHAR_W
 }
 
 export function abs(value: number): number {
@@ -240,9 +249,24 @@ export function badArity(name: string, expected: number, got: number): never {
   )
 }
 
+// hex (#rgb / #rrggbb) と rgb()/rgba()/hsl()/hsla() だけ受ける。named color
+// ("red" など) は拒否 — canvas が黙って無視する綴りミスを止めるため、この
+// ファンタジーコンソールは hex 文化に寄せている
+const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
+const FUNCTIONAL_COLOR = /^(rgb|rgba|hsl|hsla)\(/
+
+function isColor(value: string): boolean {
+  if (HEX_COLOR.test(value)) {
+    return true
+  }
+  return FUNCTIONAL_COLOR.test(value) && value.endsWith(")")
+}
+
 function colorOf(name: string, value: unknown): string {
-  if (typeof value !== "string") {
-    throw new Error(`"${name}" expects a color string, but got ${show(value)}`)
+  if (typeof value !== "string" || !isColor(value)) {
+    throw new Error(
+      `"${name}" expects a color like "#0f172a" or "rgb(...)", but got ${show(value)}`,
+    )
   }
   return value
 }
@@ -250,6 +274,10 @@ function colorOf(name: string, value: unknown): string {
 function numberOf(name: string, value: unknown): number {
   if (typeof value !== "number") {
     throw new Error(`"${name}" expects a number, but got ${show(value)}`)
+  }
+  // Infinity/NaN は canvas に渡ると fillRect が黙って無視される。境界で止める
+  if (!Number.isFinite(value)) {
+    throw new Error(`"${name}" expects a finite number, but got ${show(value)}`)
   }
   return value
 }
@@ -276,6 +304,7 @@ const languageBuiltins = {
   sprite,
   text,
   toText,
+  textWidth,
   abs,
   clamp,
   floor,

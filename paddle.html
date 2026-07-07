@@ -19,6 +19,8 @@ update (Tick dt) m =
 update (Down x _) m =
   if m.lives < 1 then freshGame else { m with paddle = clamp (x - 28) 0 200 }
 
+update _ m = m
+
 step b m =
   if m.lives < 1 then m else if b.y > 236 then serve (missOrHit b m) else { m with ball = bounce b }
 
@@ -58,12 +60,15 @@ pips 0 = []
 pips n = rect (256 - n * 12) 6 8 8 :: pips (n - 1)
 
 gameOverView m =
+  over = "game over"
+  score = "score " + toText m.score
+  retry = "click to retry"
   clear "#1c0a12"
   fill "#f8fafc"
   skull
-  text "game over" 106 152
-  text ("score " + toText m.score) 108 164
-  text "click to retry" 94 184
+  text over ((256 - textWidth over) / 2) 152
+  text score ((256 - textWidth score) / 2) 164
+  text retry ((256 - textWidth retry) / 2) 184
 
 skull =
   rect 116 88 24 8

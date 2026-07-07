@@ -139,8 +139,13 @@ Mistakes that JavaScript would let through are errors here:
 | `f -1` (meaning `f (-1)`) | `"-" expects numbers, but got <function> — if you meant a negative argument, write the call like f (-1)` |
 | `1 :: 2` | `"::" expects a list on the right, but got 2` |
 | `circle 10 10 (-3)` | `"circle" expects a size of 0 or more, but got -3` |
+| `circle huge 10 5` (`huge` overflows) | `"circle" expects a finite number, but got Infinity` |
+| `clear "#zzz"` | `"clear" expects a color like "#0f172a" or "rgb(...)", but got "#zzz"` |
+| `clear "red"` | `"clear" expects a color like "#0f172a" or "rgb(...)", but got "red"` |
 | `text 42 10 20` | `"text" expects a string, but got 42 — convert it with "toText"` |
+| `textWidth 5` | `"textWidth" expects a string, but got 5` |
 | `screen = 100` | `"screen" must be 64, 128, or 256, but got 100` |
+| `f 1 = 1` then `f 1 = 2` | `This clause of "f" can never match — the clause on line 1 already covers it` |
 | `spot = { x = random 0 16 }` | `"spot" is computed once — "random" here would freeze a single roll. Give "spot" a parameter to make it a function, or roll inside "update".` |
 | `double 1 2` | `"double" takes 1 argument, but got 2` |
 | `mod 5 0` | `"mod" expects a non-zero divisor, but got 0` |
@@ -246,7 +251,17 @@ expressions becomes a list, so a view body is just commands in order:
 rectangle), `frame x y w h` (a 1px outline in the current fill color),
 `sprite rows x y` (a dot-image), and `text s x y`. Use `toText` to display
 non-string values. `text` draws a 4x5 bitmap font and has no lowercase glyphs,
-so lowercase letters render as their uppercase form.
+so lowercase letters render as their uppercase form. `textWidth s` gives the
+pixel width that string will take, so centering is `(screen - textWidth s) / 2`
+instead of a hand-counted magic number.
+
+Colors are hex (`#rgb` or `#rrggbb`) or a functional string starting with
+`rgb(` / `rgba(` / `hsl(` / `hsla(` and ending with `)`. Named colors like
+`"red"` are rejected — a fantasy console is hex culture, and the canvas would
+silently keep the old color on a typo like `"redd"` rather than fail. Every
+coordinate and size must also be a finite number: an `Infinity` or `NaN` (say
+from an overflow inside the model) is stopped at the drawing builtin, not
+quietly dropped by the canvas.
 
 `sprite` takes a list of equal-length strings and paints one pixel per `"X"`
 cell in the current fill color; `"."` and spaces are transparent. Any other

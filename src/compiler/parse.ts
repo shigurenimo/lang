@@ -794,6 +794,14 @@ function mergeClauses(definitions: Definition[]): Program {
           { line: clause.line, column: 1 },
         )
       }
+      for (const prior of existing.clauses) {
+        if (subsumes(prior.patterns, clause.patterns)) {
+          throw new CompileError(
+            `This clause of "${definition.name}" can never match — the clause on line ${prior.line} already covers it`,
+            { line: clause.line, column: 1 },
+          )
+        }
+      }
       existing.clauses.push(clause)
       continue
     }
@@ -805,4 +813,39 @@ function mergeClauses(definitions: Definition[]): Program {
   }
 
   return { definitions: merged }
+}
+
+// 先行する節のパターン列 a が、後続の節 b を完全に覆う (b が決して選ばれない)
+// かを保守的に判定する。見逃し (誤って通す) は許容、誤検出は不可
+function subsumes(a: Pattern[], b: Pattern[]): boolean {
+  return a.every((pattern, index) => subsumesPattern(pattern, b[index]!))
+}
+
+function subsumesPattern(a: Pattern, b: Pattern): boolean {
+  if (a.kind === "wildcard" || a.kind === "name") {
+    return true
+  }
+  if (a.kind === "number" || a.kind === "string" || a.kind === "boolean") {
+    return b.kind === a.kind && b.value === a.value
+  }
+  if (a.kind === "constructor") {
+    return (
+      b.kind === "constructor" &&
+      b.name === a.name &&
+      b.args.length === a.args.length &&
+      subsumes(a.args, b.args)
+    )
+  }
+  if (a.kind === "list") {
+    return (
+      b.kind === "list" &&
+      b.items.length === a.items.length &&
+      subsumes(a.items, b.items)
+    )
+  }
+  return (
+    b.kind === "cons" &&
+    subsumesPattern(a.head, b.head) &&
+    subsumesPattern(a.tail, b.tail)
+  )
 }

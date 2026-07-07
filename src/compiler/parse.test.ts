@@ -476,6 +476,47 @@ double x = x * 2 # doubled
     expect(parseProgram("roll _ = random 0 9").definitions).toHaveLength(1)
   })
 
+  test("rejects a literal screen that is not 64, 128, or 256", () => {
+    expect(() => parseProgram("screen = 100")).toThrow(
+      '"screen" must be 64, 128, or 256, but got 100',
+    )
+    expect(() => parseProgram('screen = "big"')).toThrow(
+      '"screen" must be 64, 128, or 256, but got "big"',
+    )
+    expect(() => parseProgram("screen = true")).toThrow(
+      '"screen" must be 64, 128, or 256, but got true',
+    )
+    // 妥当なリテラルと、リテラルでない式は通す (式は実行時ガードに委ねる)
+    expect(parseProgram("screen = 128").definitions).toHaveLength(1)
+    expect(parseProgram("screen = 64 * 2").definitions).toHaveLength(1)
+  })
+
+  test("reports the line of a bad screen literal", () => {
+    expect(() => parseProgram("init = 1\nscreen = 100")).toThrow("Line 2")
+  })
+
+  test("rejects a clause that a preceding clause already covers", () => {
+    expect(() => parseProgram("f 1 = 1\nf 1 = 2")).toThrow(
+      'This clause of "f" can never match — the clause on line 1 already covers it',
+    )
+    expect(() => parseProgram("f x = 1\nf 1 = 2")).toThrow(
+      'This clause of "f" can never match — the clause on line 1 already covers it',
+    )
+    expect(() => parseProgram("f (Just x) = 1\nf (Just 1) = 2")).toThrow(
+      "can never match",
+    )
+  })
+
+  test("allows distinct clauses that never subsume each other", () => {
+    expect(parseProgram("f 1 = 1\nf 2 = 2").definitions).toHaveLength(1)
+    expect(
+      parseProgram("f (Just 1) = 1\nf (Just 2) = 2").definitions,
+    ).toHaveLength(1)
+    const update =
+      "update (Tick dt) m = m\nupdate (Down x y) m = m\nupdate _ m = m"
+    expect(parseProgram(update).definitions).toHaveLength(1)
+  })
+
   test("rejects using a value before its definition", () => {
     expect(() => parseProgram("a = b\nb = 1")).toThrow(
       '"b" (line 2) is used before it is defined',

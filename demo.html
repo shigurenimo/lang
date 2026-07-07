@@ -19,6 +19,8 @@ update (Tick dt) m =
 update (Down x y) m =
   { m with x = x, y = y, vx = 130, vy = 96 }
 
+update _ m = m
+
 clampX x r = if x - r < 0 then r else if x + r > 256 then 256 - r else x
 clampY y r = if y - r < 0 then r else if y + r > 256 then 256 - r else y
 flipX x r vx = if x - r < 0 then -vx else if x + r > 256 then -vx else vx

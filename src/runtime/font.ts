@@ -96,7 +96,3 @@ export function drawText(
     originX += CHAR_W
   }
 }
-
-export function textWidth(value: string): number {
-  return value.length * CHAR_W
-}

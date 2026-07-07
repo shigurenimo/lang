@@ -20,6 +20,8 @@ update (Tick dt) m =
 update (Down x _) m =
   if m.missed > 4 then freshGame else { m with pad = clamp (x - 16) 0 224 }
 
+update _ m = m
+
 step dt m =
   moved = fall dt m.drops
   caught = countHits m.pad moved
@@ -78,12 +80,15 @@ marks n = rect (256 - n * 12) 8 8 8 :: marks (n - 1)
 
 # ドクロ + スコア。クリックでリスタート
 endView m =
+  over = "game over"
+  score = "score " + toText m.score
+  retry = "click to retry"
   clear "#1a0505"
   fill "#f8fafc"
   skull
-  text "game over" 106 152
-  text ("score " + toText m.score) 108 164
-  text "click to retry" 94 184
+  text over ((256 - textWidth over) / 2) 152
+  text score ((256 - textWidth score) / 2) 164
+  text retry ((256 - textWidth retry) / 2) 184
 
 skull =
   rect 116 88 24 8

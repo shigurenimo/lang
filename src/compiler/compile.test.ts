@@ -191,6 +191,26 @@ describe("runtime guards", () => {
     expect(() => evaluate("bad = 1 / 0")).toThrow("Cannot divide 1 by zero")
   })
 
+  test("stops an in-language overflow at the drawing builtin boundary", () => {
+    // 巨大数の連続二乗で Infinity に達し、circle の座標へ渡る e2e
+    // (10^10)^(2^5) = 10^320 は double の最大値を超えて Infinity になる
+    const program = evaluate(
+      "sq x = x * x\nblow = sq (sq (sq (sq (sq 10000000000))))\nview m = circle blow 10 5",
+    )
+    const view = program.view as (m: unknown) => unknown
+    expect(() => view({})).toThrow(
+      '"circle" expects a finite number, but got Infinity',
+    )
+  })
+
+  test("rejects colors the canvas would silently ignore", () => {
+    const program = evaluate('view m = clear "#zzz"')
+    const view = program.view as (m: unknown) => unknown
+    expect(() => view({})).toThrow(
+      '"clear" expects a color like "#0f172a" or "rgb(...)", but got "#zzz"',
+    )
+  })
+
   test("hints at parentheses when a call is parsed as subtraction of a function", () => {
     expect(() => evaluate("f x = x\nv = f -1")).toThrow(
       '"-" expects numbers, but got <function> — if you meant a negative argument, write the call like f (-1)',

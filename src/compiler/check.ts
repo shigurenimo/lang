@@ -1,4 +1,5 @@
 import { builtinNames, builtins } from "../runtime/builtins"
+import { show } from "../runtime/show"
 import type { Expression, Pattern, Program } from "./ast"
 import { isConstructorName } from "./ast"
 import { CompileError, type Position } from "./error"
@@ -28,6 +29,7 @@ export function checkProgram(program: Program): void {
   const defined = new Set<string>()
   for (const definition of program.definitions) {
     if (definition.kind === "value") {
+      checkScreen(definition.name, definition.body, definition.line)
       checkExpression(definition.body, {
         scope: new Set([...functions, ...defined]),
         locals: new Set(),
@@ -126,6 +128,41 @@ function checkExpression(expression: Expression, context: Context): void {
       return
     }
   }
+}
+
+// screen の宣言がリテラルなら、ロード時ガードを待たずここで弾く (安く静的に
+// できるものは静的に)。式の場合は何もせず start() の実行時ガードに委ねる
+function checkScreen(name: string, body: Expression, line: number): void {
+  if (name !== "screen") {
+    return
+  }
+  const literal = screenLiteral(body)
+  if (literal === null) {
+    return
+  }
+  const value = literal.value
+  if (value !== 64 && value !== 128 && value !== 256) {
+    throw new CompileError(
+      `"screen" must be 64, 128, or 256, but got ${show(value)}`,
+      { line, column: 1 },
+    )
+  }
+}
+
+function screenLiteral(
+  body: Expression,
+): { value: number | string | boolean } | null {
+  if (
+    body.kind === "number" ||
+    body.kind === "string" ||
+    body.kind === "boolean"
+  ) {
+    return { value: body.value }
+  }
+  if (body.kind === "negate" && body.operand.kind === "number") {
+    return { value: -body.operand.value }
+  }
+  return null
 }
 
 function checkName(name: string, position: Position, context: Context): void {

@@ -15,6 +15,8 @@ init = { t = 0 }
 update (Tick dt) m =
   { m with t = wrap (m.t + dt / 6) }
 
+update _ m = m
+
 wrap x = if x > 256 then x - 256 else x
 
 view m =

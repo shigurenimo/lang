@@ -99,12 +99,15 @@ apple =
 
 # ドクロ + スコア。クリックでリスタート
 endView m =
+  over = "game over"
+  score = "score " + toText m.score
+  retry = "click to retry"
   clear "#1a0505"
   fill "#f8fafc"
   skull
-  text "game over" 42 74
-  text ("score " + toText m.score) 46 84
-  text "click to retry" 30 96
+  text over ((128 - textWidth over) / 2) 74
+  text score ((128 - textWidth score) / 2) 84
+  text retry ((128 - textWidth retry) / 2) 96
 
 skull =
   rect 52 28 24 8
