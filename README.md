@@ -41,6 +41,12 @@ view m =
   misses end the game. When a helper needs extra state (the pad position, the
   frame's `dt`), it recurses over the list instead of reaching for a lambda —
   that is the idiom here.
+- [snake.html](snake.html) — the arcade snake on a `screen = 128` grid of
+  16x16 cells. Arrow keys (`Press "left"` … / `Release`) steer; the head wraps
+  at the walls with `mod 16`; eating a `random`-placed apple (drawn with
+  `sprite`) grows the snake and scores a point; biting your own tail ends the
+  game with a skull and click-to-restart. Turns buffer into a pending
+  direction so a double tap can never reverse the snake into itself.
 - [wave.html](wave.html) — generative art on a `screen = 128` grid: two
   layers of breathing squares built from recursive rows and columns, a
   triangle wave from `abs`, and wrapped time. No randomness, all rhythm.
