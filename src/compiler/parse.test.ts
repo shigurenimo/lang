@@ -341,12 +341,12 @@ double x = x * 2 # doubled
 
   test("local bindings compose with a draw-list result", () => {
     const source =
-      'view m =\n  label = toText m\n  clear "#111"\n  text label 10 20'
+      'view m =\n  shade = "rgb(0, " + toText m + ", 0)"\n  clear "#111"\n  fill shade'
     const view = parseProgram(source).definitions[0]!
     if (view.kind === "function") {
       expect(view.clauses[0]!.body).toMatchObject({
         kind: "block",
-        bindings: [{ name: "label" }],
+        bindings: [{ name: "shade" }],
         result: { kind: "sequence" },
       })
     }

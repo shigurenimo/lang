@@ -111,11 +111,11 @@ describe("evaluate", () => {
 
   test("local bindings feed a draw-list result", () => {
     const program = evaluate(
-      'view m =\n  label = "n: " + toText m\n  clear "#111"\n  text label 10 20',
+      'view m =\n  shade = "rgb(0, " + toText m + ", 0)"\n  clear "#111"\n  fill shade',
     )
     expect((program.view as (m: number) => unknown)(5)).toEqual([
       { kind: "clear", color: "#111" },
-      { kind: "text", value: "n: 5", x: 10, y: 20 },
+      { kind: "fill", color: "rgb(0, 5, 0)" },
     ])
   })
 
@@ -260,16 +260,13 @@ describe("lists", () => {
 })
 
 describe("toText", () => {
-  test("converts values for text and is arity-checked like any builtin", () => {
+  test("converts values to text and is arity-checked like any builtin", () => {
     const program = evaluate(
-      "label n = text (toText n) 10 20\nsame = toText { x = 1 }",
+      'color n = "rgb(" + toText n + ", 80, 120)"\nsame = toText { x = 1 }',
     )
-    expect((program.label as (n: number) => unknown)(42)).toEqual({
-      kind: "text",
-      value: "42",
-      x: 10,
-      y: 20,
-    })
+    expect((program.color as (n: number) => string)(200)).toBe(
+      "rgb(200, 80, 120)",
+    )
     expect(program.same).toBe("{ x = 1 }")
 
     expect(() => evaluate("bad = toText 1 2")).toThrow(

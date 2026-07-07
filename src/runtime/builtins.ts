@@ -60,20 +60,6 @@ export function rect(
   }
 }
 
-export function text(value: string, x: number, y: number): DrawCommand {
-  if (typeof value !== "string") {
-    throw new Error(
-      `"text" expects a string, but got ${show(value)} — convert it with "toText"`,
-    )
-  }
-  return {
-    kind: "text",
-    value,
-    x: numberOf("text", x),
-    y: numberOf("text", y),
-  }
-}
-
 export function toText(value: unknown): string {
   if (typeof value === "function") {
     throw new Error('"toText" cannot convert a function')
@@ -172,7 +158,9 @@ function numberOf(name: string, value: unknown): number {
 function sizeOf(name: string, value: unknown): number {
   const size = numberOf(name, value)
   if (size < 0) {
-    throw new Error(`"${name}" expects a size of 0 or more, but got ${show(size)}`)
+    throw new Error(
+      `"${name}" expects a size of 0 or more, but got ${show(size)}`,
+    )
   }
   return size
 }
@@ -186,7 +174,6 @@ const languageBuiltins = {
   lineWidth,
   circle,
   rect,
-  text,
   toText,
   abs,
   clamp,

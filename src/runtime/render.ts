@@ -14,7 +14,6 @@ const commandKinds = new Set<DrawCommand["kind"]>([
   "lineWidth",
   "circle",
   "rect",
-  "text",
 ])
 
 export function flattenCommands(value: DrawValue): DrawCommand[] {
@@ -58,9 +57,6 @@ function renderCommand(context: CanvasContextLike, command: DrawCommand) {
       return
     case "rect":
       context.fillRect?.(command.x, command.y, command.width, command.height)
-      return
-    case "text":
-      context.fillText?.(command.value, command.x, command.y)
       return
   }
 }

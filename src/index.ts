@@ -19,7 +19,6 @@ export {
   rect,
   show,
   stroke,
-  text,
   toText,
 } from "./runtime/builtins"
 export { down, tick } from "./runtime/messages"

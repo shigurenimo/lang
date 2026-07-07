@@ -7,7 +7,6 @@ export type DrawCommand =
   | { kind: "lineWidth"; value: number }
   | { kind: "circle"; x: number; y: number; radius: number }
   | { kind: "rect"; x: number; y: number; width: number; height: number }
-  | { kind: "text"; value: string; x: number; y: number }
 
 export type DrawValue = DrawCommand | DrawValue[]
 

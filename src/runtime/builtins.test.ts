@@ -12,7 +12,6 @@ import {
   rect,
   show,
   stroke,
-  text,
   toText,
 } from "./builtins"
 
@@ -61,9 +60,6 @@ describe("draw command validation", () => {
     )
     expect(() => clear(5 as never)).toThrow(
       '"clear" expects a color string, but got 5',
-    )
-    expect(() => text(42 as never, 1, 2)).toThrow(
-      '"text" expects a string, but got 42 — convert it with "toText"',
     )
   })
 
@@ -164,15 +160,6 @@ describe("draw commands", () => {
       y: 0,
       width: 100,
       height: 50,
-    })
-  })
-
-  test("text", () => {
-    expect(text("hello", 10, 20)).toEqual({
-      kind: "text",
-      value: "hello",
-      x: 10,
-      y: 20,
     })
   })
 })

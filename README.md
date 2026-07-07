@@ -30,9 +30,9 @@ view m =
   excerpt inline.
 - [demo.html](demo.html) — a bouncing ball you can relaunch by clicking.
 - [paddle.html](paddle.html) — a paddle game: click to move the paddle and
-  keep the ball in the air. Shows `toText` and string concatenation for the
-  scoreboard, `abs` / `clamp` for the physics and paddle bounds, and nested
-  record updates (`{ m with ball = … }`).
+  keep the ball in the air. Shows `abs` / `clamp` for the physics and paddle
+  bounds, nested record updates (`{ m with ball = … }`), and a fontless UI
+  (score bar, life pips, a pixel skull on game over, click to restart).
 - [catch.html](catch.html) — a retro 256x256 pixel game: falling blocks spawn
   into a list, recursion moves and settles them, `map` draws them, and five
   misses end the game. When a helper needs extra state (the pad position, the
@@ -77,6 +77,10 @@ proves it wrong.
   type would reintroduce silent failure as a feature. (Elm itself refuses
   the monad abstraction; this language goes one step further and refuses
   the chain.)
+- **No text rendering.** Canvas fonts are antialiased; on a chunky pixel
+  grid they read as smudges. Scores are bars, lives are pips, game over is
+  a skull — retro interfaces draw their numbers. (`toText` stays: strings
+  still build dynamic colors and feed pattern matching.)
 - **No `let ... in`, no expression layout rules.** Locals are plain
   `name = expression` lines at the top of a block, and the last expression
   is the result. Every line still parses on its own — the line-oriented
@@ -100,7 +104,6 @@ Mistakes that JavaScript would let through are errors here:
 | `if score then ...` | `"if" expects true or false, but got 42` |
 | `m.speling` | `The record { x = 1 } has no field "speling"` |
 | `{ m with q = 1 }` (no `q`) | `The record { x = 1 } has no field "q"` |
-| `text 42 10 20` | `"text" expects a string, but got 42 — convert it with "toText"` |
 | `update (Tick dt) m` on a click | `No pattern of "update" matched: (Down 10 20), { x = 200 } — add a final clause like "update _ _ = ..." to handle the rest` |
 | `f -1` (meaning `f (-1)`) | `"-" expects numbers, but got <function> — if you meant a negative argument, write the call like f (-1)` |
 | `1 :: 2` | `"::" expects a list on the right, but got 2` |
