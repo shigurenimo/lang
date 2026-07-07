@@ -308,5 +308,8 @@ Architecture notes for working on the compiler live in
 - **Lambdas, nested indentation** — the language grows a form only when a real
   program needs it. Lists, local bindings, keyboard events (`Press`/`Release`),
   and `random` graduated this way; these have not yet.
+- **Sound** — retro games deserve beeps, but audio is a subsystem of its own
+  (commands, timing, a second guard surface). It waits for the same
+  grows-when-needed rule as everything else.
 - The permanent refusals (static types, FP abstraction, monads) are design
   decisions, recorded above.
