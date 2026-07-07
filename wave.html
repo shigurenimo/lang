@@ -31,7 +31,7 @@ row t r c = dot t r c :: row t r (c - 1)
 dot t r c =
   phase = modBy 256 (t + (r + c) * 18)
   s = 1 + whole (tri phase / 20)
-  rect (c * 28 - 12 - s) (r * 28 - 12 - s) (s * 2) (s * 2)
+  rect (c * 28 + 2 - s) (r * 28 + 2 - s) (s * 2) (s * 2)
 
 tri x = 128 - abs (x - 128)
 
