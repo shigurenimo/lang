@@ -93,6 +93,29 @@ describe("evaluate", () => {
     expect((program.sign as (x: number) => string)(7)).toBe("other")
   })
 
+  test("evaluates local bindings once, in order", () => {
+    const program = evaluate("f x =\n  a = x + 1\n  b = a * 2\n  a + b")
+    expect((program.f as (x: number) => number)(3)).toBe(12)
+
+    const value = evaluate("v =\n  a = 2\n  a * 21")
+    expect(value.v).toBe(42)
+
+    const clauses = evaluate("g 0 =\n  a = 1\n  a\ng n =\n  a = 2\n  a + n")
+    const g = clauses.g as (n: number) => number
+    expect(g(0)).toBe(1)
+    expect(g(5)).toBe(7)
+  })
+
+  test("local bindings feed a draw-list result", () => {
+    const program = evaluate(
+      'view m =\n  label = "n: " + toText m\n  clear "#111"\n  text label 10 20',
+    )
+    expect((program.view as (m: number) => unknown)(5)).toEqual([
+      { kind: "clear", color: "#111" },
+      { kind: "text", value: "n: 5", x: 10, y: 20 },
+    ])
+  })
+
   test("keeps = inside strings intact", () => {
     const program = evaluate('eq = "a=b"')
     expect(program.eq).toBe("a=b")

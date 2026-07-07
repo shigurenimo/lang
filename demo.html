@@ -7,13 +7,12 @@ init =
   { x = 200, y = 200, vx = 120, vy = 80, r = 20 }
 
 update (Tick dt) m =
-  { m with x = clampX (moveX m dt) m.r, y = clampY (moveY m dt) m.r, vx = flipX (moveX m dt) m.r m.vx, vy = flipY (moveY m dt) m.r m.vy }
+  nx = m.x + m.vx * dt / 1000
+  ny = m.y + m.vy * dt / 1000
+  { m with x = clampX nx m.r, y = clampY ny m.r, vx = flipX nx m.r m.vx, vy = flipY ny m.r m.vy }
 
 update (Down x y) m =
   { m with x = x, y = y, vx = 200, vy = 150 }
-
-moveX m dt = m.x + m.vx * dt / 1000
-moveY m dt = m.y + m.vy * dt / 1000
 
 clampX x r = if x - r < 0 then r else if x + r > 400 then 400 - r else x
 clampY y r = if y - r < 0 then r else if y + r > 400 then 400 - r else y

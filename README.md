@@ -93,6 +93,19 @@ bounce (Tick dt) m = { m with x = m.x + dt }
 bounce (Down x y) m = { m with x = x, y = y }
 ```
 
+**Local bindings.** In an indented body, lines of the form `name = expression`
+before the result bind local names — the value of the body is the last
+expression (or the list of draw commands). Bindings come first, see each
+other in order, and may not shadow anything already in scope. Local
+functions are not supported; define them at the top level.
+
+```
+update (Tick dt) m =
+  nx = m.x + m.vx * dt / 1000
+  ny = m.y + m.vy * dt / 1000
+  { m with x = clampX nx m.r, y = clampY ny m.r }
+```
+
 **Constructors** are capitalized names and need no declaration: `Tick 16`,
 `Down 10 20`, `Ready`. They carry data and are taken apart by pattern
 matching.

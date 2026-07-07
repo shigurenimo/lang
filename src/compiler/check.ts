@@ -101,6 +101,24 @@ function checkExpression(expression: Expression, context: Context): void {
         checkExpression(item, context)
       }
       return
+    case "block": {
+      const scope = new Set(context.scope)
+      const locals = new Set(context.locals)
+      const extended = { ...context, scope, locals }
+      for (const binding of expression.bindings) {
+        checkExpression(binding.value, extended)
+        if (scope.has(binding.name)) {
+          throw new CompileError(
+            `"${binding.name}" is already defined — shadowing is not allowed`,
+            binding,
+          )
+        }
+        scope.add(binding.name)
+        locals.add(binding.name)
+      }
+      checkExpression(expression.result, extended)
+      return
+    }
   }
 }
 

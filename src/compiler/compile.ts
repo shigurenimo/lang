@@ -3,6 +3,7 @@ import type {
   Definition,
   Expression,
   FunctionDefinition,
+  LocalBinding,
   Pattern,
   Program,
   ValueDefinition,
@@ -82,7 +83,17 @@ function compileFunctionDefinition(definition: FunctionDefinition) {
 
     lines.push(`if (${checks.length === 0 ? "true" : checks.join(" && ")}) {`)
     lines.push(...bindings)
-    lines.push(`return ${compileExpression(clause.body)};`)
+    if (clause.body.kind === "block") {
+      // 節の本体では IIFE を挟まず、束縛をそのまま文として並べる
+      for (const binding of clause.body.bindings) {
+        lines.push(
+          `const ${mangle(binding.name)} = ${compileExpression(binding.value)};`,
+        )
+      }
+      lines.push(`return ${compileExpression(clause.body.result)};`)
+    } else {
+      lines.push(`return ${compileExpression(clause.body)};`)
+    }
     lines.push("}")
   }
 
@@ -125,7 +136,18 @@ export function compileExpression(expression: Expression): string {
       return `runtime.field(${compileExpression(expression.target)}, ${JSON.stringify(expression.name)})`
     case "sequence":
       return `[${expression.items.map(compileExpression).join(", ")}]`
+    case "block":
+      return `(() => {\n${compileBindings(expression.bindings)}return ${compileExpression(expression.result)};\n})()`
   }
+}
+
+function compileBindings(bindings: LocalBinding[]) {
+  return bindings
+    .map(
+      (binding) =>
+        `const ${mangle(binding.name)} = ${compileExpression(binding.value)};\n`,
+    )
+    .join("")
 }
 
 // Every operator routes through a runtime guard so type mismatches fail

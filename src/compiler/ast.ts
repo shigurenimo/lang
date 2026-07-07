@@ -56,10 +56,19 @@ export type Expression =
   | { kind: "update"; base: Expression; fields: RecordField[] }
   | { kind: "field"; target: Expression; name: string }
   | { kind: "sequence"; items: Expression[] }
+  | { kind: "block"; bindings: LocalBinding[]; result: Expression }
 
 export type RecordField = {
   name: string
   value: Expression
+}
+
+// ブロック本体の先頭に並ぶローカル束縛。最後の式 (または式の列) が結果になる
+export type LocalBinding = {
+  name: string
+  value: Expression
+  line: number
+  column: number
 }
 
 export function isConstructorName(name: string) {

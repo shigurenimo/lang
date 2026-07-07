@@ -2,6 +2,7 @@ import { builtinNames } from "../runtime/builtins"
 import type {
   Definition,
   Expression,
+  LocalBinding,
   Pattern,
   Program,
   RecordField,
@@ -567,6 +568,7 @@ function parseRows(rows: Row[]): Program {
 }
 
 function parseBlock(rows: Row[], startIndex: number, name: string) {
+  const bindings: LocalBinding[] = []
   const items: Expression[] = []
   let index = startIndex
   let blockIndent = 0
@@ -582,11 +584,29 @@ function parseBlock(rows: Row[], startIndex: number, name: string) {
         row.tokens[0]!,
       )
     }
-    items.push(parseWholeExpression(makeState(row.tokens)))
+
+    const binding = parseLocalBinding(row)
+    if (binding !== null) {
+      if (items.length > 0) {
+        throw new CompileError(
+          `Local bindings must come before the result — move "${binding.name}" up`,
+          binding,
+        )
+      }
+      bindings.push(binding)
+    } else {
+      items.push(parseWholeExpression(makeState(row.tokens)))
+    }
     index += 1
   }
 
   if (items.length === 0) {
+    if (bindings.length > 0) {
+      throw new CompileError(
+        `Expected a result expression after the local bindings of "${name}"`,
+        bindings[bindings.length - 1],
+      )
+    }
     const previous = rows[startIndex - 1]!
     const last = previous.tokens[previous.tokens.length - 1]!
     throw new CompileError(`Expected an indented body after "${name} ="`, {
@@ -595,10 +615,80 @@ function parseBlock(rows: Row[], startIndex: number, name: string) {
     })
   }
 
+  const result =
+    items.length === 1 ? items[0]! : { kind: "sequence" as const, items }
   return {
-    body: items.length === 1 ? items[0]! : { kind: "sequence" as const, items },
+    body:
+      bindings.length === 0
+        ? result
+        : { kind: "block" as const, bindings, result },
     nextIndex: index,
   }
+}
+
+// ブロック行が "name = 式" の形ならローカル束縛として読む。式の行なら null
+function parseLocalBinding(row: Row): LocalBinding | null {
+  const equals = topLevelEqualsIndex(row.tokens)
+  if (equals === -1) {
+    return null
+  }
+
+  const first = row.tokens[0]!
+  if (first.type !== "identifier") {
+    return null
+  }
+
+  if (equals !== 1) {
+    throw new CompileError(
+      `Local functions are not supported — define "${first.value}" at the top level`,
+      first,
+    )
+  }
+
+  if (first.value === "_") {
+    throw new CompileError('"_" cannot be a local name', first)
+  }
+  if (isConstructorName(first.value)) {
+    throw new CompileError(
+      `Local names must start with a lowercase letter, but got "${first.value}"`,
+      first,
+    )
+  }
+  if (builtinNames.has(first.value)) {
+    throw new CompileError(
+      `"${first.value}" is a built-in function and cannot be redefined`,
+      first,
+    )
+  }
+
+  const rest = row.tokens.slice(2)
+  if (rest.length === 0) {
+    const equalsToken = row.tokens[1]!
+    throw new CompileError('Expected an expression after "="', {
+      line: equalsToken.line,
+      column: equalsToken.end,
+    })
+  }
+
+  return {
+    name: first.value,
+    value: parseWholeExpression(makeState(rest)),
+    line: first.line,
+    column: first.column,
+  }
+}
+
+// レコードの中の "=" を除いた、ブロック行としての "=" の位置
+function topLevelEqualsIndex(tokens: Token[]): number {
+  let depth = 0
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i]!
+    if (token.type !== "symbol") continue
+    if (token.value === "{") depth += 1
+    else if (token.value === "}") depth -= 1
+    else if (token.value === "=" && depth === 0) return i
+  }
+  return -1
 }
 
 function mergeClauses(definitions: Definition[]): Program {

@@ -266,6 +266,67 @@ double x = x * 2 # doubled
     ])
   })
 
+  test("parses local bindings before the result", () => {
+    const program = parseProgram("f x =\n  a = x + 1\n  b = a * 2\n  a + b")
+    const f = program.definitions[0]!
+    if (f.kind === "function") {
+      expect(f.clauses[0]!.body).toMatchObject({
+        kind: "block",
+        bindings: [
+          { name: "a", value: { kind: "binary", operator: "+" } },
+          { name: "b", value: { kind: "binary", operator: "*" } },
+        ],
+        result: { kind: "binary", operator: "+" },
+      })
+    }
+  })
+
+  test("local bindings compose with a draw-list result", () => {
+    const source =
+      'view m =\n  label = toText m\n  clear "#111"\n  text label 10 20'
+    const view = parseProgram(source).definitions[0]!
+    if (view.kind === "function") {
+      expect(view.clauses[0]!.body).toMatchObject({
+        kind: "block",
+        bindings: [{ name: "label" }],
+        result: { kind: "sequence" },
+      })
+    }
+  })
+
+  test("explains every malformed local-binding shape", () => {
+    expect(() => parseProgram('f x =\n  clear "#111"\n  a = 1\n  a')).toThrow(
+      'Local bindings must come before the result — move "a" up',
+    )
+    expect(() => parseProgram("f x =\n  a = 1")).toThrow(
+      'Expected a result expression after the local bindings of "f"',
+    )
+    expect(() => parseProgram("f x =\n  g y = y\n  g x")).toThrow(
+      'Local functions are not supported — define "g" at the top level',
+    )
+    expect(() => parseProgram("f x =\n  a =\n  1")).toThrow(
+      'Expected an expression after "="',
+    )
+    expect(() => parseProgram("f x =\n  Foo = 1\n  1")).toThrow(
+      'Local names must start with a lowercase letter, but got "Foo"',
+    )
+    expect(() => parseProgram("f x =\n  clear = 1\n  clear")).toThrow(
+      '"clear" is a built-in function and cannot be redefined',
+    )
+  })
+
+  test("rejects shadowing by local bindings", () => {
+    expect(() => parseProgram("f x =\n  x = 1\n  x")).toThrow(
+      '"x" is already defined — shadowing is not allowed',
+    )
+    expect(() => parseProgram("f x =\n  a = 1\n  a = 2\n  a")).toThrow(
+      '"a" is already defined — shadowing is not allowed',
+    )
+    expect(() => parseProgram("top = 1\nf x =\n  top = 2\n  top")).toThrow(
+      '"top" is already defined — shadowing is not allowed',
+    )
+  })
+
   test("reports a missing = at the end of the line", () => {
     expect(() => parseProgram("view m")).toThrow(
       'Expected "=" in this definition',
