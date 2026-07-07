@@ -41,7 +41,7 @@ export function circle(x: number, y: number, radius: number): DrawCommand {
     kind: "circle",
     x: numberOf("circle", x),
     y: numberOf("circle", y),
-    radius: numberOf("circle", radius),
+    radius: sizeOf("circle", radius),
   }
 }
 
@@ -55,8 +55,8 @@ export function rect(
     kind: "rect",
     x: numberOf("rect", x),
     y: numberOf("rect", y),
-    width: numberOf("rect", width),
-    height: numberOf("rect", height),
+    width: sizeOf("rect", width),
+    height: sizeOf("rect", height),
   }
 }
 
@@ -166,6 +166,15 @@ function numberOf(name: string, value: unknown): number {
     throw new Error(`"${name}" expects a number, but got ${show(value)}`)
   }
   return value
+}
+
+// 半径や幅は負になれない。canvas に渡ると生の DOM エラーや無描画になるため先に止める
+function sizeOf(name: string, value: unknown): number {
+  const size = numberOf(name, value)
+  if (size < 0) {
+    throw new Error(`"${name}" expects a size of 0 or more, but got ${show(size)}`)
+  }
+  return size
 }
 
 // Everything a program can call by name. The compiler resolves references

@@ -38,7 +38,7 @@ view m =
   misses end the game. When a helper needs extra state (the pad position, the
   frame's `dt`), it recurses over the list instead of reaching for a lambda —
   that is the idiom here.
-- [wave.html](wave.html) — generative art: two layers of breathing dots on a
+- [wave.html](wave.html) — generative art: two layers of breathing squares on a
   256x256 grid, built from recursive rows and columns, a triangle wave from
   `abs`, and wrapped time. No randomness, all rhythm.
 
@@ -104,6 +104,7 @@ Mistakes that JavaScript would let through are errors here:
 | `update (Tick dt) m` on a click | `No pattern of "update" matched: (Down 10 20), { x = 200 } — add a final clause like "update _ _ = ..." to handle the rest` |
 | `f -1` (meaning `f (-1)`) | `"-" expects numbers, but got <function> — if you meant a negative argument, write the call like f (-1)` |
 | `1 :: 2` | `"::" expects a list on the right, but got 2` |
+| `circle 10 10 (-3)` | `"circle" expects a size of 0 or more, but got -3` |
 | `double 1 2` | `"double" takes 1 argument, but got 2` |
 
 `==` compares records and constructor values structurally:

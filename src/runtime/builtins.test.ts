@@ -66,6 +66,18 @@ describe("draw command validation", () => {
       '"text" expects a string, but got 42 — convert it with "toText"',
     )
   })
+
+  test("rejects negative sizes before they reach the canvas", () => {
+    expect(() => circle(10, 10, -3)).toThrow(
+      '"circle" expects a size of 0 or more, but got -3',
+    )
+    expect(() => rect(0, 0, -1, 5)).toThrow(
+      '"rect" expects a size of 0 or more, but got -1',
+    )
+    expect(() => rect(0, 0, 5, -2)).toThrow(
+      '"rect" expects a size of 0 or more, but got -2',
+    )
+  })
 })
 
 describe("toText", () => {
