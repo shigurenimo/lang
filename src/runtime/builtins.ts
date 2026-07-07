@@ -155,7 +155,24 @@ export function sqrt(value: number): number {
 }
 
 // 意図的な不純。書き味を優先し update の純粋性を手放している (README 設計節参照)
+// トップレベル値の初期化中は random を拒否する。値は一度しか計算されない
+// ので、その間の乱数は「新しい出目のつもりが凍結されている」バグにしかならない
+let definingValues = false
+
+export function beginDefiningValues(): void {
+  definingValues = true
+}
+
+export function endDefiningValues(): void {
+  definingValues = false
+}
+
 export function random(low: number, high: number): number {
+  if (definingValues) {
+    throw new Error(
+      '"random" cannot run while top-level values are being defined — they are computed once. Give the definition a parameter, or roll inside "update".',
+    )
+  }
   const lo = numberOf("random", low)
   const hi = numberOf("random", high)
   if (lo > hi) {

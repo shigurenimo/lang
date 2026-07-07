@@ -1,4 +1,9 @@
-import { builtinNames, builtins } from "../runtime/builtins"
+import {
+  beginDefiningValues,
+  builtinNames,
+  builtins,
+  endDefiningValues,
+} from "../runtime/builtins"
 import type {
   Definition,
   Expression,
@@ -42,7 +47,12 @@ export function evaluateFactory(
   const factory = new Function(factorySource)() as (
     runtime: typeof builtins,
   ) => Record<string, unknown>
-  return factory(runtime)
+  beginDefiningValues()
+  try {
+    return factory(runtime)
+  } finally {
+    endDefiningValues()
+  }
 }
 
 // User names are prefixed with "_" in the generated JavaScript so they can

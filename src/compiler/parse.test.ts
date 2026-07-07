@@ -465,6 +465,17 @@ double x = x * 2 # doubled
     )
   })
 
+  test("rejects random inside a value definition", () => {
+    expect(() => parseProgram("spot = { x = random 0 16 }")).toThrow(
+      '"spot" is computed once — "random" here would freeze a single roll. Give "spot" a parameter to make it a function, or roll inside "update".',
+    )
+    expect(() => parseProgram("v =\n  r = random 0 9\n  r + 1")).toThrow(
+      '"v" is computed once',
+    )
+    // 関数の本体では自由
+    expect(parseProgram("roll _ = random 0 9").definitions).toHaveLength(1)
+  })
+
   test("rejects using a value before its definition", () => {
     expect(() => parseProgram("a = b\nb = 1")).toThrow(
       '"b" (line 2) is used before it is defined',

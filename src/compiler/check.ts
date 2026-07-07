@@ -8,6 +8,8 @@ type Context = {
   locals: Set<string>
   valueLines: Map<string, number>
   arities: Map<string, number>
+  // 値定義 (引数なし = 一度だけ評価される) の本体を検査中ならその名前
+  valueName: string | null
 }
 
 export function checkProgram(program: Program): void {
@@ -31,6 +33,7 @@ export function checkProgram(program: Program): void {
         locals: new Set(),
         valueLines,
         arities,
+        valueName: definition.name,
       })
       defined.add(definition.name)
       continue
@@ -46,6 +49,7 @@ export function checkProgram(program: Program): void {
         locals,
         valueLines,
         arities,
+        valueName: null,
       })
     }
   }
@@ -68,6 +72,7 @@ function checkExpression(expression: Expression, context: Context): void {
       checkExpression(expression.callee, context)
       if (expression.callee.kind === "name") {
         checkArity(expression.callee, expression.args.length, context)
+        checkFrozenRandom(expression.callee, context)
       }
       for (const argument of expression.args) {
         checkExpression(argument, context)
@@ -187,6 +192,21 @@ function uncallableNoun(kind: Expression["kind"]): string | undefined {
     default:
       return undefined
   }
+}
+
+// 値は一度しか計算されないので、その本体で random を呼ぶと1回の出目が
+// 凍結される。直接呼び出しはここで拒否し、ヘルパー経由は実行時ガードが捕まえる
+function checkFrozenRandom(
+  callee: Extract<Expression, { kind: "name" }>,
+  context: Context,
+): void {
+  if (callee.name !== "random" || context.valueName === null) {
+    return
+  }
+  throw new CompileError(
+    `"${context.valueName}" is computed once — "random" here would freeze a single roll. Give "${context.valueName}" a parameter to make it a function, or roll inside "update".`,
+    callee,
+  )
 }
 
 function checkArity(

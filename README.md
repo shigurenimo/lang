@@ -99,12 +99,13 @@ proves it wrong.
   (`Random.step`-style), not patched. Recorded so the swap is a decision, not
   a surprise.
 
-  **Watch out:** a zero-argument definition (`spot = { x = random 0 16, ... }`)
-  is a *value*, not a function — it compiles to a `const` computed once at
-  startup, so every read forever after returns that first roll. Give it a
-  dummy parameter to force a fresh call each time (`spot _ = { x = random 0 16
-  }`, called as `spot 0`). This bites any impure builtin under a bare name;
-  `random` is the only one today.
+  A zero-argument definition is a *value*, computed once at startup — so
+  `spot = { x = random 0 16 }` would freeze a single roll forever. The
+  language refuses to let that happen: a direct `random` call inside a value
+  is a compile error, and an indirect one (through any helper, however deep)
+  is stopped at load time by a runtime guard. Give the definition a parameter
+  to make it a function (`spot _ = …`, called as `spot 0`), or roll inside
+  `update`. Randomness belongs to the program's life, not its shape.
 - **No canvas fonts, no free resolution.** The screen is a fixed square
   grid — 64, 128, or 256, declared by the program — and every command is
   rasterized to whole pixels; `text` draws a built-in 4x5 bitmap font out
@@ -140,6 +141,7 @@ Mistakes that JavaScript would let through are errors here:
 | `circle 10 10 (-3)` | `"circle" expects a size of 0 or more, but got -3` |
 | `text 42 10 20` | `"text" expects a string, but got 42 — convert it with "toText"` |
 | `screen = 100` | `"screen" must be 64, 128, or 256, but got 100` |
+| `spot = { x = random 0 16 }` | `"spot" is computed once — "random" here would freeze a single roll. Give "spot" a parameter to make it a function, or roll inside "update".` |
 | `double 1 2` | `"double" takes 1 argument, but got 2` |
 | `mod 5 0` | `"mod" expects a non-zero divisor, but got 0` |
 | `sqrt (-1)` | `"sqrt" expects 0 or more, but got -1` |

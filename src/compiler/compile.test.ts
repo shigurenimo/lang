@@ -326,6 +326,23 @@ describe("abs and clamp", () => {
   })
 })
 
+describe("frozen-random guard", () => {
+  test("indirect random calls during value definition fail at evaluate time", () => {
+    expect(() => evaluate("helper x = random 0 x\nv = helper 5")).toThrow(
+      '"random" cannot run while top-level values are being defined — they are computed once. Give the definition a parameter, or roll inside "update".',
+    )
+    expect(() => evaluate("roll _ = random 0 9\nv = map roll [1, 2]")).toThrow(
+      '"random" cannot run while top-level values are being defined',
+    )
+  })
+
+  test("random works normally after evaluation finishes", () => {
+    const program = evaluate("roll _ = random 0 1000000")
+    const roll = program.roll as (x: number) => number
+    expect(roll(0)).not.toBe(roll(0))
+  })
+})
+
 describe("evaluateFactory", () => {
   test("accepts a custom runtime", () => {
     const seen: number[][] = []
