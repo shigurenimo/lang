@@ -1,5 +1,11 @@
+import { drawText } from "./font"
 import { show } from "./show"
-import type { CanvasContextLike, DrawCommand, DrawValue } from "./types"
+import {
+  type CanvasContextLike,
+  type DrawCommand,
+  type DrawValue,
+  SCREEN_SIZE,
+} from "./types"
 
 export function renderCommands(context: CanvasContextLike, value: DrawValue) {
   for (const command of flattenCommands(value)) {
@@ -14,6 +20,7 @@ const commandKinds = new Set<DrawCommand["kind"]>([
   "lineWidth",
   "circle",
   "rect",
+  "text",
 ])
 
 export function flattenCommands(value: DrawValue): DrawCommand[] {
@@ -32,11 +39,13 @@ export function flattenCommands(value: DrawValue): DrawCommand[] {
   return [value]
 }
 
+// すべての描画を整数ピクセルに落とす。円もスキャンラインの矩形列として
+// ラスタライズするので、アンチエイリアスによる滲みがどこにも生まれない
 function renderCommand(context: CanvasContextLike, command: DrawCommand) {
   switch (command.kind) {
     case "clear": {
-      const width = context.canvas?.width ?? 0
-      const height = context.canvas?.height ?? 0
+      const width = context.canvas?.width ?? SCREEN_SIZE
+      const height = context.canvas?.height ?? SCREEN_SIZE
       context.fillStyle = command.color
       context.fillRect?.(0, 0, width, height)
       return
@@ -50,13 +59,26 @@ function renderCommand(context: CanvasContextLike, command: DrawCommand) {
     case "lineWidth":
       context.lineWidth = command.value
       return
-    case "circle":
-      context.beginPath?.()
-      context.arc?.(command.x, command.y, command.radius, 0, Math.PI * 2)
-      context.fill?.()
+    case "circle": {
+      const x = Math.round(command.x)
+      const y = Math.round(command.y)
+      const radius = Math.round(command.radius)
+      for (let dy = -radius; dy <= radius; dy += 1) {
+        const half = Math.floor(Math.sqrt(radius * radius - dy * dy))
+        context.fillRect?.(x - half, y + dy, half * 2 + 1, 1)
+      }
       return
+    }
     case "rect":
-      context.fillRect?.(command.x, command.y, command.width, command.height)
+      context.fillRect?.(
+        Math.round(command.x),
+        Math.round(command.y),
+        Math.round(command.width),
+        Math.round(command.height),
+      )
+      return
+    case "text":
+      drawText(context, command.value, command.x, command.y)
       return
   }
 }

@@ -107,11 +107,12 @@ describe("start", () => {
   test("scales pointer coordinates by the CSS display size", () => {
     const downs: Array<[number, number]> = []
     const handler: { current?: (event: any) => void } = {}
+    // 論理解像度は start() が 256 に固定する。表示は 512px (2倍)
     const canvas = {
-      width: 400,
-      height: 400,
-      clientWidth: 800,
-      clientHeight: 800,
+      width: 0,
+      height: 0,
+      clientWidth: 512,
+      clientHeight: 512,
       getContext: () => ({
         canvas: { width: 400, height: 400 },
         fillRect: () => {},
@@ -136,6 +137,7 @@ describe("start", () => {
 
     handler.current?.({ offsetX: 100, offsetY: 200 })
     expect(downs).toEqual([[50, 100]])
+    expect(canvas.width).toBe(256)
   })
 
   test("uses raw pointer coordinates without clientWidth", () => {
@@ -199,9 +201,10 @@ describe("start", () => {
     expect(() => runtime.dispatch(ctor("Down", 1, 2))).toThrow(
       'No pattern of "update" matched',
     )
-    expect(calls.some((call) => call.startsWith("fillRect:"))).toBe(true)
+    // 赤いオーバーレイ (全面 fillRect) と、ピクセルフォントの 1px 矩形群
+    expect(calls.some((call) => call === "fillRect:0,0,256,256")).toBe(true)
     expect(
-      calls.some((call) => call.includes('No pattern of "update" matched')),
-    ).toBe(true)
+      calls.filter((call) => call.endsWith(",1,1")).length,
+    ).toBeGreaterThan(50)
   })
 })

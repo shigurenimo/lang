@@ -1,8 +1,9 @@
 # lang
 
-A tiny programming language for interactive 2D canvas graphics. Programs follow
+A tiny programming language for interactive 2D pixel graphics. Programs follow
 the Elm architecture (`init` / `update` / `view`), compile to plain JavaScript,
-and run in the browser with no dependencies.
+and draw on a fixed 256x256 pixel screen — fantasy-console style. The display
+scales with CSS; the logical resolution never changes.
 
 The whole implementation — tokenizer, parser, checker, code generator, and
 runtime — is small enough to read in an afternoon.
@@ -30,9 +31,9 @@ view m =
   excerpt inline.
 - [demo.html](demo.html) — a bouncing ball you can relaunch by clicking.
 - [paddle.html](paddle.html) — a paddle game: click to move the paddle and
-  keep the ball in the air. Shows `abs` / `clamp` for the physics and paddle
-  bounds, nested record updates (`{ m with ball = … }`), and a fontless UI
-  (score bar, life pips, a pixel skull on game over, click to restart).
+  keep the ball in the air. Shows `abs` / `clamp` for the physics, nested
+  record updates (`{ m with ball = … }`), the bitmap-font scoreboard, life
+  pips, and a pixel skull with click-to-restart on game over.
 - [catch.html](catch.html) — a retro 256x256 pixel game: falling blocks spawn
   into a list, recursion moves and settles them, `map` draws them, and five
   misses end the game. When a helper needs extra state (the pad position, the
@@ -77,10 +78,11 @@ proves it wrong.
   type would reintroduce silent failure as a feature. (Elm itself refuses
   the monad abstraction; this language goes one step further and refuses
   the chain.)
-- **No text rendering.** Canvas fonts are antialiased; on a chunky pixel
-  grid they read as smudges. Scores are bars, lives are pips, game over is
-  a skull — retro interfaces draw their numbers. (`toText` stays: strings
-  still build dynamic colors and feed pattern matching.)
+- **No canvas fonts, no free resolution.** The screen is a fixed 256x256
+  grid and every command is rasterized to whole pixels; `text` draws a
+  built-in 4x5 bitmap font out of rects. Canvas fonts are antialiased and
+  arbitrary resolutions invite subpixel smudge — with one fixed grid, crisp
+  is a property of the engine, not a discipline asked of every program.
 - **No `let ... in`, no expression layout rules.** Locals are plain
   `name = expression` lines at the top of a block, and the last expression
   is the result. Every line still parses on its own — the line-oriented
@@ -108,6 +110,7 @@ Mistakes that JavaScript would let through are errors here:
 | `f -1` (meaning `f (-1)`) | `"-" expects numbers, but got <function> — if you meant a negative argument, write the call like f (-1)` |
 | `1 :: 2` | `"::" expects a list on the right, but got 2` |
 | `circle 10 10 (-3)` | `"circle" expects a size of 0 or more, but got -3` |
+| `text 42 10 20` | `"text" expects a string, but got 42 — convert it with "toText"` |
 | `double 1 2` | `"double" takes 1 argument, but got 2` |
 
 `==` compares records and constructor values structurally:

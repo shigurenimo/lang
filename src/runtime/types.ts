@@ -1,5 +1,8 @@
 export type TaggedValue = { $: string; args: unknown[] }
 
+// 論理解像度。すべてのプログラムはこの固定スクリーンに描く (PICO-8 流)
+export const SCREEN_SIZE = 256
+
 export type DrawCommand =
   | { kind: "clear"; color: string }
   | { kind: "fill"; color: string }
@@ -7,6 +10,7 @@ export type DrawCommand =
   | { kind: "lineWidth"; value: number }
   | { kind: "circle"; x: number; y: number; radius: number }
   | { kind: "rect"; x: number; y: number; width: number; height: number }
+  | { kind: "text"; value: string; x: number; y: number }
 
 export type DrawValue = DrawCommand | DrawValue[]
 
@@ -20,7 +24,6 @@ export type CanvasContextLike = {
   canvas?: { width: number; height: number }
   fillStyle?: string
   strokeStyle?: string
-  font?: string
   lineWidth?: number
   beginPath?: () => void
   arc?: (
@@ -34,7 +37,6 @@ export type CanvasContextLike = {
   stroke?: () => void
   fillRect?: (x: number, y: number, width: number, height: number) => void
   strokeRect?: (x: number, y: number, width: number, height: number) => void
-  fillText?: (value: string, x: number, y: number) => void
 }
 
 export type CanvasLike = {

@@ -1,24 +1,27 @@
+import { CHAR_W, drawText, LINE_H } from "./font"
 import { down, tick as tickMessage } from "./messages"
 import { renderCommands } from "./render"
-import type { CanvasContextLike, CanvasLike, RuntimeProgram } from "./types"
+import {
+  type CanvasContextLike,
+  type CanvasLike,
+  type RuntimeProgram,
+  SCREEN_SIZE,
+} from "./types"
 
-function renderError(
-  context: CanvasContextLike,
-  canvas: CanvasLike,
-  message: string,
-) {
-  const width = canvas.width ?? 0
-  const height = canvas.height ?? 0
+function renderError(context: CanvasContextLike, message: string) {
   context.fillStyle = "#7f1d1d"
-  context.fillRect?.(0, 0, width, height)
-  context.fillStyle = "#fff"
-  context.font = "14px monospace"
-  const columns = Math.max(1, Math.floor(width / 8))
-  let y = 20
+  context.fillRect?.(0, 0, SCREEN_SIZE, SCREEN_SIZE)
+  context.fillStyle = "#ffffff"
+  const columns = Math.max(1, Math.floor((SCREEN_SIZE - 8) / CHAR_W))
+  let y = 6
   for (const paragraph of message.split("\n")) {
-    for (let start = 0; start < paragraph.length; start += columns) {
-      context.fillText?.(paragraph.slice(start, start + columns), 8, y)
-      y += 20
+    for (
+      let start = 0;
+      start < Math.max(1, paragraph.length);
+      start += columns
+    ) {
+      drawText(context, paragraph.slice(start, start + columns), 4, y)
+      y += LINE_H + 1
     }
   }
 }
@@ -45,6 +48,10 @@ export function start<Model>(
     throw new Error("2d context is not available")
   }
 
+  // 論理解像度は常に SCREEN_SIZE。表示サイズは CSS に任せる
+  canvas.width = SCREEN_SIZE
+  canvas.height = SCREEN_SIZE
+
   const resolvedOptions = {
     animate: options.animate ?? false,
     pointer: options.pointer ?? true,
@@ -60,7 +67,6 @@ export function start<Model>(
     } catch (error) {
       renderError(
         context,
-        canvas,
         error instanceof Error ? error.message : String(error),
       )
       throw error

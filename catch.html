@@ -64,8 +64,8 @@ playView m =
   map drawDrop m.drops
   fill "#e2e8f0"
   rect m.pad 240 32 8
-  fill "#4ade80"
-  rect 0 0 (clamp (m.score * 4) 0 256) 4
+  fill "#94a3b8"
+  text ("score " + toText m.score) 4 4
   fill "#ef4444"
   marks m.missed
 
@@ -76,13 +76,14 @@ snap y = if y < 0 then -8 else y - modBy 8 y
 marks 0 = []
 marks n = rect (256 - n * 12) 8 8 8 :: marks (n - 1)
 
-# ドクロ + スコアバー。クリックでリスタート
+# ドクロ + スコア。クリックでリスタート
 endView m =
   clear "#1a0505"
   fill "#f8fafc"
   skull
-  fill "#4ade80"
-  rect 0 168 (clamp (m.score * 4) 0 256) 8
+  text "game over" 106 152
+  text ("score " + toText m.score) 108 164
+  text "click to retry" 94 184
 
 skull =
   rect 116 88 24 8
