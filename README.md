@@ -39,11 +39,41 @@ view m =
 Two rules drive everything:
 
 1. **Small.** Few syntax forms, few builtins, no configuration. If a feature
-   can be left out, it is.
+   can be left out, it is. Features graduate in only when a real program
+   needs them (`abs` and `clamp` earned their place in a paddle game; lists
+   earned theirs when "draw N things" became unwritable).
 2. **Nothing fails silently.** There is no static type system, but every
    primitive validates its inputs at runtime, so any mistake stops the program
    at the exact line it happens — with a message that shows the offending
-   value the way you would have written it.
+   value the way you would have written it, and, where possible, how to fix
+   it.
+
+### What this language deliberately is not
+
+These are decisions, not omissions. Each one holds until a real program
+proves it wrong.
+
+- **Not statically typed.** A type checker would triple the compiler and put
+  a wall between a beginner and their first bouncing ball. The runtime
+  guards below catch every type mismatch — at the cost of catching them at
+  runtime, on the executed path only. That trade is taken knowingly.
+- **Not a functional programming language.** It borrows FP's *data* tools —
+  pure functions, immutable records, pattern matching — and rejects FP's
+  *abstraction* tools: no lambdas, no currying, no point-free style, no
+  operator sections. Every function has a name and a top-level home you can
+  point at. Higher-order builtins like `map` take named functions.
+- **No monads, no Maybe/Result.** The problems monads solve are removed by
+  construction instead: effects belong to the runtime (the Elm loop),
+  absence is a constructor plus a pattern match, and errors stop the
+  program loudly rather than traveling through it as values. A `Result`
+  type would reintroduce silent failure as a feature. (Elm itself refuses
+  the monad abstraction; this language goes one step further and refuses
+  the chain.)
+- **No `let ... in`, no expression layout rules.** Locals are plain
+  `name = expression` lines at the top of a block, and the last expression
+  is the result. Every line still parses on its own — the line-oriented
+  parser is the reason the whole compiler stays readable in an afternoon,
+  and no convenience is worth losing that.
 
 ```
 Line 2: Unknown name "circl". Did you mean "circle"?
@@ -65,6 +95,7 @@ Mistakes that JavaScript would let through are errors here:
 | `text 42 10 20` | `"text" expects a string, but got 42 — convert it with "toText"` |
 | `update (Tick dt) m` on a click | `No pattern of "update" matched: (Down 10 20), { x = 200 } — add a final clause like "update _ _ = ..." to handle the rest` |
 | `f -1` (meaning `f (-1)`) | `"-" expects numbers, but got <function> — if you meant a negative argument, write the call like f (-1)` |
+| `1 :: 2` | `"::" expects a list on the right, but got 2` |
 | `double 1 2` | `"double" takes 1 argument, but got 2` |
 
 `==` compares records and constructor values structurally:
@@ -118,6 +149,23 @@ so you can update a nested record: `{ m.p with x = 2 }`.
 init = { x = 200, y = 200 }
 moved = { init with x = 100 }
 answer = init.x + init.y
+```
+
+**Lists** hold any number of values. `::` prepends (right-associative), and
+patterns take lists apart: `[]`, fixed shapes like `[a, b]`, and
+`(x :: rest)` for head and tail. `map`, `filter`, `length`, and `range` are
+built in — they take named functions, so "draw one circle per item" is a
+`map` in `view`:
+
+```
+sum [] = 0
+sum (x :: rest) = x + sum rest
+
+view m =
+  clear "#111"
+  map dot (range 1 m.count)
+
+dot n = circle (n * 30) 50 10
 ```
 
 **Expressions**: numbers, strings, `true` / `false`, arithmetic
@@ -187,8 +235,8 @@ Architecture notes for working on the compiler live in
 
 ## Non-goals (so far)
 
-- **Static types** — the runtime guards above catch every type mismatch, at
-  the cost of catching them at runtime. A type checker would triple the size
-  of the compiler; if that trade ever changes, it changes deliberately.
-- **Lists, lambdas, local bindings, nested indentation** — the language grows
-  a form only when a real program needs it.
+- **Lambdas, nested indentation, keyboard events, random numbers** — the
+  language grows a form only when a real program needs it. Lists and local
+  bindings graduated this way; these have not yet.
+- The permanent refusals (static types, FP abstraction, monads) are design
+  decisions, recorded above.

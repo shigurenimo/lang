@@ -10,6 +10,8 @@ The human-facing language tour and error-message catalog live in README.md — k
 
 Design rules that override "just add it": keep the language and compiler small, and never let a mistake pass silently — every new primitive needs a runtime guard (`src/runtime/ops.ts`) or a compile-time check (`src/compiler/check.ts`), plus a test asserting its exact error message.
 
+Standing design decisions (recorded in README "What this language deliberately is not" — do not undo them casually): no static type system; no FP abstraction layer (no lambdas, currying, point-free — named top-level functions only, and higher-order builtins take named functions); no monads and no Maybe/Result error threading (errors throw, absence is a constructor + pattern match); no `let ... in` (locals are block lines). New features must arrive through the grows-when-needed rule: a real program has to hit the wall first.
+
 ## Commands
 
 - **Build:** `bun run build` (uses tsdown)
@@ -32,12 +34,12 @@ The project has two main subsystems: **compiler** and **runtime**.
 
 Errors are `CompileError` (`src/compiler/error.ts`) with `line`/`column`; `explain()` appends a source excerpt with a caret to the message.
 
-Key convention: identifiers starting with uppercase are constructors (`src/compiler/ast.ts: isConstructorName`), represented as tagged arrays `[name, ...args]` at runtime via `ctor()`.
+Key convention: identifiers starting with uppercase are constructors (`src/compiler/ast.ts: isConstructorName`), represented at runtime as `{ $: name, args: [...] }` via `ctor()` (the `$` field is unforgeable — `$` is not a legal identifier character in the language). Plain JS arrays are the language's lists, so the two can never collide.
 
 ### Runtime
 
-- **Builtins** (`src/runtime/builtins.ts`): Drawing primitives (clear, fill, stroke, lineWidth, circle, rect, text) that produce `DrawCommand` objects and validate their arguments, and `toText` for explicit value-to-string conversion (`text` accepts only strings). Numeric helpers `abs` and `clamp` (guarded like every primitive). Plus `ctor` for tagged values, `noMatch` (pattern-failure error), and `badArity`.
-- **Ops** (`src/runtime/ops.ts`): Type-guarded implementations of every operator. Compiled code never uses raw JS operators: `- * / < >` require numbers (division by zero throws), `+` adds two numbers or concatenates two strings (mixed operands throw), `if` requires a boolean, `==` compares structurally (functions are rejected), field access and `{ r with … }` require the field to exist. The language has no static type system by design — these guards make every type mismatch fail loudly at the point it happens instead.
+- **Builtins** (`src/runtime/builtins.ts`): Drawing primitives (clear, fill, stroke, lineWidth, circle, rect, text) that produce `DrawCommand` objects and validate their arguments, and `toText` for explicit value-to-string conversion (`text` accepts only strings). Numeric helpers `abs` and `clamp`, and list builtins `map` / `filter` / `length` / `range` (all guarded like every primitive). Plus `ctor` for tagged values, `noMatch` (pattern-failure error), and `badArity`.
+- **Ops** (`src/runtime/ops.ts`): Type-guarded implementations of every operator. Compiled code never uses raw JS operators: `- * / < >` require numbers (division by zero throws), `+` adds two numbers or concatenates two strings (mixed operands throw), `::` prepends to a list (right-associative), `if` requires a boolean, `==` compares structurally (functions are rejected), field access and `{ r with … }` require the field to exist. The language has no static type system by design — these guards make every type mismatch fail loudly at the point it happens instead.
 - **Show** (`src/runtime/show.ts`): Pretty-printer used by all runtime error messages (`(Tick 16)`, `{ x = 1 }`).
 - **Render** (`src/runtime/render.ts`): Flattens nested `DrawValue` arrays, rejects values that are not draw commands, and dispatches `DrawCommand`s to a canvas 2D context.
 - **Start** (`src/runtime/start.ts`): Elm-architecture loop — takes a canvas + `{ init, update, view }` program, handles pointer events (scaled by the canvas's CSS display size) and animation frames. `dispatch` after `stop` throws; runtime errors in `update`/`view` are drawn onto the canvas as an error overlay and then re-thrown.
