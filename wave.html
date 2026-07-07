@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #000; }
+  canvas { width: 100%; display: block; image-rendering: pixelated; }
+</style>
+<canvas id="c" width="256" height="256"></canvas>
+<script type="text/lang" id="src">
+# grid wave — generative dots breathing across a 256x256 grid
+
+init = { t = 0 }
+
+update (Tick dt) m =
+  { m with t = wrap (m.t + dt / 6) }
+
+wrap x = if x > 256 then x - 256 else x
+
+view m =
+  clear "#0a0514"
+  fill "#2dd4bf"
+  grid m.t 8
+  fill "#f472b6"
+  grid (wrap (m.t + 128)) 8
+
+grid t 0 = []
+grid t r = row t r 8 :: grid t (r - 1)
+
+row t r 0 = []
+row t r c = dot t r c :: row t r (c - 1)
+
+dot t r c =
+  size = 1 + tri (wrap (t + (r + c) * 18)) / 24
+  circle (c * 28 - 12) (r * 28 - 12) size
+
+tri x = 128 - abs (x - 128)
+</script>
+<script type="module">
+  import { evaluate, start } from './dist/index.mjs'
+
+  const source = document.getElementById('src').textContent
+  const program = evaluate(source)
+  start(document.getElementById('c'), program, { pointer: false, animate: true })
+</script>

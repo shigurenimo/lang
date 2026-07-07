@@ -33,6 +33,14 @@ view m =
   keep the ball in the air. Shows `toText` and string concatenation for the
   scoreboard, `abs` / `clamp` for the physics and paddle bounds, and nested
   record updates (`{ m with ball = … }`).
+- [catch.html](catch.html) — a retro 256x256 pixel game: falling blocks spawn
+  into a list, recursion moves and settles them, `map` draws them, and five
+  misses end the game. When a helper needs extra state (the pad position, the
+  frame's `dt`), it recurses over the list instead of reaching for a lambda —
+  that is the idiom here.
+- [wave.html](wave.html) — generative art: two layers of breathing dots on a
+  256x256 grid, built from recursive rows and columns, a triangle wave from
+  `abs`, and wrapped time. No randomness, all rhythm.
 
 ## Design
 

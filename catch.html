@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #000; }
+  canvas { width: 100%; display: block; image-rendering: pixelated; cursor: crosshair; }
+</style>
+<canvas id="c" width="256" height="256"></canvas>
+<script type="text/lang" id="src">
+# pixel catch — click to move the pad, catch the falling pixels
+
+init =
+  { drops = [], pad = 112, t = 0, timer = 0, score = 0, missed = 0 }
+
+update (Tick dt) m =
+  if m.missed > 4 then m else step dt m
+
+update (Down x _) m =
+  { m with pad = clamp (x - 16) 0 224 }
+
+step dt m =
+  moved = fall dt m.drops
+  caught = countHits m.pad moved
+  lost = countMisses m.pad moved
+  clock = wrap (m.t + dt)
+  ticked = { m with drops = keep m.pad moved, t = clock, score = m.score + caught, missed = m.missed + lost, timer = m.timer + dt }
+  if ticked.timer > 600 then spawn ticked else ticked
+
+wrap x = if x > 997 then x - 997 else x
+
+spawn m =
+  { m with drops = newDrop m.t m.score :: m.drops, timer = 0 }
+
+newDrop t score =
+  { x = modBy 31 (t * 37 + score * 13) * 8, y = -8, v = 60 + modBy 5 (t * 53) * 18 }
+
+# 小さな正の数のための剰余。8刻みで引いて詰める
+modBy n x = if x < n then x else if x < n * 8 then modBy n (x - n) else modBy n (x - n * 8)
+
+fall dt [] = []
+fall dt (d :: rest) = { d with y = d.y + d.v * dt / 1000 } :: fall dt rest
+
+landed d = if d.y < 232 then false else true
+onPad pad d = if d.x + 8 < pad then false else if d.x > pad + 32 then false else true
+
+countHits pad [] = 0
+countHits pad (d :: rest) = scoreOf pad d + countHits pad rest
+scoreOf pad d = if landed d then if onPad pad d then 1 else 0 else 0
+
+countMisses pad [] = 0
+countMisses pad (d :: rest) = missOf pad d + countMisses pad rest
+missOf pad d = if landed d then if onPad pad d then 0 else 1 else 0
+
+keep pad [] = []
+keep pad (d :: rest) = if landed d then keep pad rest else d :: keep pad rest
+
+view m = if m.missed > 4 then endView m else playView m
+
+playView m =
+  clear "#0b0f1a"
+  fill "#facc15"
+  map drawDrop m.drops
+  fill "#e2e8f0"
+  rect m.pad 240 32 8
+  fill "#94a3b8"
+  text ("score " + toText m.score) 8 12
+  text ("miss " + toText m.missed) 200 12
+
+drawDrop d = rect d.x d.y 8 8
+
+endView m =
+  clear "#1a0b0f"
+  fill "#f8fafc"
+  text "game over" 92 120
+  text ("score " + toText m.score) 96 140
+</script>
+<script type="module">
+  import { evaluate, start } from './dist/index.mjs'
+
+  const source = document.getElementById('src').textContent
+  const program = evaluate(source)
+  start(document.getElementById('c'), program, { pointer: true, animate: true })
+</script>
