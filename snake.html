@@ -22,6 +22,10 @@ update (Press "left") m = turn m (-1) 0
 update (Press "right") m = turn m 1 0
 update (Press "up") m = turn m 0 (-1)
 update (Press "down") m = turn m 0 1
+update (Press "a") m = turn m (-1) 0
+update (Press "d") m = turn m 1 0
+update (Press "w") m = turn m 0 (-1)
+update (Press "s") m = turn m 0 1
 update (Press _) m = m
 update (Release _) m = m
 update (Down _ _) m = if m.dead then freshGame else m
@@ -53,12 +57,14 @@ advance m d newBody eats =
 # 蛇の体に重ならない空きセルを探す。試行を使い切ったらそのまま置く
 spawnFood body = tryFood body 30
 
-tryFood body 0 = randomCell
+tryFood body 0 = randomCell 0
 tryFood body n =
-  c = randomCell
+  c = randomCell 0
   if member c body then tryFood body (n - 1) else c
 
-randomCell = { x = floor (random 0 16), y = floor (random 0 16) }
+# 引数なしの値だとトップレベル const として一度だけ評価され、random が固定
+# されてしまう。ダミー引数を取って関数にし、呼び出すたびに再評価させる
+randomCell _ = { x = floor (random 0 16), y = floor (random 0 16) }
 
 headOf (c :: rest) = c
 tailOf (c :: rest) = rest

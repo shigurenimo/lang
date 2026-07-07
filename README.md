@@ -42,7 +42,8 @@ view m =
   frame's `dt`), it recurses over the list instead of reaching for a lambda —
   that is the idiom here.
 - [snake.html](snake.html) — the arcade snake on a `screen = 128` grid of
-  16x16 cells. Arrow keys (`Press "left"` … / `Release`) steer; the head wraps
+  16x16 cells. Arrow keys or WASD (`Press "left"` / `Press "a"` … / `Release`)
+  steer; the head wraps
   at the walls with `mod 16`; eating a `random`-placed apple (drawn with
   `sprite`) grows the snake and scores a point; biting your own tail ends the
   game with a skull and click-to-restart. Turns buffer into a pending
@@ -97,6 +98,13 @@ proves it wrong.
   them, `random` gets replaced by a seeded generator carried in the model
   (`Random.step`-style), not patched. Recorded so the swap is a decision, not
   a surprise.
+
+  **Watch out:** a zero-argument definition (`spot = { x = random 0 16, ... }`)
+  is a *value*, not a function — it compiles to a `const` computed once at
+  startup, so every read forever after returns that first roll. Give it a
+  dummy parameter to force a fresh call each time (`spot _ = { x = random 0 16
+  }`, called as `spot 0`). This bites any impure builtin under a bare name;
+  `random` is the only one today.
 - **No canvas fonts, no free resolution.** The screen is a fixed square
   grid — 64, 128, or 256, declared by the program — and every command is
   rasterized to whole pixels; `text` draws a built-in 4x5 bitmap font out
