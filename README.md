@@ -25,6 +25,9 @@ view m =
 
 ## Examples
 
+- [playground.html](playground.html) — an in-browser editor that compiles and
+  runs your source on the spot, showing compile errors with the line and caret
+  excerpt inline.
 - [demo.html](demo.html) — a bouncing ball you can relaunch by clicking.
 - [paddle.html](paddle.html) — a paddle game: click to move the paddle and
   keep the ball in the air. Shows `toText` and string concatenation for the

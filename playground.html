@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>lang playground</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f0f1a;
+      --panel: #16162a;
+      --border: #2a2a44;
+      --text: #e7e7f0;
+      --accent: #e94560;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px system-ui, sans-serif;
+    }
+    main {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 16px;
+      align-items: flex-start;
+    }
+    .editor {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1 1 420px;
+      min-width: 320px;
+    }
+    textarea {
+      width: 100%;
+      height: 460px;
+      resize: vertical;
+      padding: 12px;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: 13px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      tab-size: 2;
+    }
+    .controls { display: flex; gap: 12px; align-items: center; }
+    button {
+      padding: 8px 20px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.1); }
+    .hint { color: #8a8aa8; font-size: 12px; }
+    #error {
+      margin: 0;
+      padding: 12px;
+      background: #3b0d0d;
+      color: #ffd7d7;
+      border: 1px solid #7f1d1d;
+      border-radius: 6px;
+      font: 12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    #error[hidden] { display: none; }
+    canvas {
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      flex: 0 0 auto;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="editor">
+      <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"># A bouncing ball. Click to launch it from the pointer.
+
+init =
+  { x = 200, y = 200, vx = 120, vy = 80, r = 20 }
+
+update (Tick dt) m =
+  { m with x = clampX (moveX m dt) m.r, y = clampY (moveY m dt) m.r, vx = flipX (moveX m dt) m.r m.vx, vy = flipY (moveY m dt) m.r m.vy }
+
+update (Down x y) m =
+  { m with x = x, y = y, vx = 200, vy = 150 }
+
+moveX m dt = m.x + m.vx * dt / 1000
+moveY m dt = m.y + m.vy * dt / 1000
+
+clampX x r = if x - r < 0 then r else if x + r > 400 then 400 - r else x
+clampY y r = if y - r < 0 then r else if y + r > 400 then 400 - r else y
+flipX x r vx = if x - r < 0 then -vx else if x + r > 400 then -vx else vx
+flipY y r vy = if y - r < 0 then -vy else if y + r > 400 then -vy else vy
+
+view m =
+  clear "#1a1a2e"
+  fill "#e94560"
+  circle m.x m.y m.r
+  fill "#16213e"
+  rect 0 0 400 4
+  rect 0 396 400 4
+  rect 0 0 4 400
+  rect 396 0 4 400</textarea>
+      <div class="controls">
+        <button id="run" type="button">Run</button>
+        <span class="hint">or press Cmd/Ctrl+Enter</span>
+      </div>
+      <pre id="error" hidden></pre>
+    </div>
+    <canvas id="canvas" width="400" height="400"></canvas>
+  </main>
+
+  <script type="module">
+    import { evaluate, start } from './dist/index.mjs'
+
+    const source = document.getElementById('source')
+    const canvas = document.getElementById('canvas')
+    const errorBox = document.getElementById('error')
+    const runButton = document.getElementById('run')
+
+    let running = null
+
+    function showError(message) {
+      errorBox.textContent = message
+      errorBox.hidden = false
+    }
+
+    function run() {
+      // Discard the previous instance so its stale dispatch/stop can never fire.
+      if (running) {
+        running.stop()
+        running = null
+      }
+
+      let program
+      try {
+        program = evaluate(source.value)
+      } catch (error) {
+        // CompileError.message already carries the line + caret excerpt.
+        showError(error instanceof Error ? error.message : String(error))
+        return
+      }
+
+      try {
+        running = start(canvas, program, { pointer: true, animate: true })
+      } catch (error) {
+        // e.g. missing init/view — start throws before the loop begins.
+        showError(error instanceof Error ? error.message : String(error))
+        return
+      }
+
+      errorBox.hidden = true
+    }
+
+    runButton.addEventListener('click', run)
+    source.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault()
+        run()
+      }
+    })
+
+    run()
+  </script>
+</body>
+</html>
