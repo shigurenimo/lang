@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<canvas id="c" width="400" height="400"></canvas>
+<script type="text/lang" id="src">
+# paddle game: click to move the paddle, keep the ball in the air
+
+init =
+  { ball = { x = 200, y = 100, vx = 140, vy = 160 }, paddle = 160, score = 0, lives = 3 }
+
+update (Tick dt) m =
+  step (moveBall m.ball dt) m
+
+update (Down x _) m =
+  { m with paddle = clamp (x - 40) 0 320 }
+
+step b m =
+  if m.lives < 1 then m else if b.y > 380 then serve (missOrHit b m) else { m with ball = bounce b }
+
+missOrHit b m =
+  if hitsPaddle b m.paddle then { m with score = m.score + 1, ball = reflect b } else { m with lives = m.lives - 1, ball = b }
+
+hitsPaddle b paddle =
+  ballOn b.x paddle
+
+ballOn x paddle = if x < paddle then false else if x > paddle + 80 then false else true
+
+reflect b = { b with vy = -abs b.vy, y = 378 }
+
+serve m =
+  if m.ball.vy < 0 then m else { m with ball = { x = 200, y = 100, vx = 140, vy = 160 } }
+
+moveBall b dt =
+  { b with x = b.x + b.vx * dt / 1000, y = b.y + b.vy * dt / 1000 }
+
+bounce b =
+  { b with vx = flipLow (flipHigh b.vx b.x 400) b.x, vy = flipLow (flipHigh b.vy b.y 400) b.y }
+
+flipHigh v pos limit = if pos > limit then -abs v else v
+flipLow v pos = if pos < 0 then abs v else v
+
+view m =
+  if m.lives < 1 then gameOverView m else playView m
+
+playView m =
+  clear "#0f172a"
+  fill "#38bdf8"
+  circle m.ball.x m.ball.y 8
+  fill "#f8fafc"
+  rect m.paddle 380 80 8
+  text ("score: " + toText m.score + "  lives: " + toText m.lives) 10 20
+
+gameOverView m =
+  clear "#0f172a"
+  fill "#f8fafc"
+  text ("score: " + toText m.score + "  lives: " + toText m.lives) 10 20
+  text "game over - reload to retry" 130 200
+</script>
+<script type="module">
+  import { evaluate, start } from './dist/index.mjs'
+
+  const source = document.getElementById('src').textContent
+  const program = evaluate(source)
+  start(document.getElementById('c'), program, { pointer: true, animate: true })
+</script>

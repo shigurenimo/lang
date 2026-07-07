@@ -23,8 +23,13 @@ view m =
   circle m.x m.y 20
 ```
 
-Open [demo.html](demo.html) for a running example (a bouncing ball you can
-click).
+## Examples
+
+- [demo.html](demo.html) — a bouncing ball you can relaunch by clicking.
+- [paddle.html](paddle.html) — a paddle game: click to move the paddle and
+  keep the ball in the air. Shows `toText` and string concatenation for the
+  scoreboard, `abs` / `clamp` for the physics and paddle bounds, and nested
+  record updates (`{ m with ball = … }`).
 
 ## Design
 
