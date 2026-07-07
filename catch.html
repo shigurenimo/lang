@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #000; }
-  canvas { width: 100%; display: block; image-rendering: pixelated; cursor: crosshair; }
+  canvas { width: 100%; max-width: 512px; display: block; image-rendering: pixelated; cursor: crosshair; }
 </style>
 <canvas id="c" width="256" height="256"></canvas>
 <script type="text/lang" id="src">
@@ -61,17 +61,22 @@ playView m =
   map drawDrop m.drops
   fill "#e2e8f0"
   rect m.pad 240 32 8
-  fill "#94a3b8"
-  text ("score " + toText m.score) 8 12
-  text ("miss " + toText m.missed) 200 12
+  fill "#4ade80"
+  rect 0 0 (clamp (m.score * 4) 0 256) 4
+  fill "#ef4444"
+  marks m.missed
 
-drawDrop d = rect d.x d.y 8 8
+# 落下は物理のまま、描画だけ8px格子にスナップしてドット絵を保つ
+drawDrop d = rect d.x (snap d.y) 8 8
+snap y = if y < 0 then -8 else y - modBy 8 y
+
+marks 0 = []
+marks n = rect (264 - n * 12) 8 8 8 :: marks (n - 1)
 
 endView m =
-  clear "#1a0b0f"
-  fill "#f8fafc"
-  text "game over" 92 120
-  text ("score " + toText m.score) 96 140
+  clear "#1a0505"
+  fill "#4ade80"
+  rect 0 124 (clamp (m.score * 4) 0 256) 8
 </script>
 <script type="module">
   import { evaluate, start } from './dist/index.mjs'
