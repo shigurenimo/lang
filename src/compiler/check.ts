@@ -97,6 +97,7 @@ function checkExpression(expression: Expression, context: Context): void {
       checkExpression(expression.target, context)
       return
     case "sequence":
+    case "list":
       for (const item of expression.items) {
         checkExpression(item, context)
       }
@@ -223,6 +224,15 @@ function collectBindings(pattern: Pattern, names: Set<string>): void {
     for (const argument of pattern.args) {
       collectBindings(argument, names)
     }
+  }
+  if (pattern.kind === "list") {
+    for (const item of pattern.items) {
+      collectBindings(item, names)
+    }
+  }
+  if (pattern.kind === "cons") {
+    collectBindings(pattern.head, names)
+    collectBindings(pattern.tail, names)
   }
 }
 

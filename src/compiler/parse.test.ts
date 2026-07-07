@@ -143,6 +143,28 @@ describe("parseExpression", () => {
   })
 })
 
+describe("parseExpression lists", () => {
+  test("parses list literals and cons chains", () => {
+    expect(parseExpression("[1, 2, 3]")).toMatchObject({
+      kind: "list",
+      items: [{ value: 1 }, { value: 2 }, { value: 3 }],
+    })
+    expect(parseExpression("[]")).toMatchObject({ kind: "list", items: [] })
+    // :: は右結合で、+ より弱い
+    expect(parseExpression("1 + 1 :: 2 :: rest")).toMatchObject({
+      kind: "binary",
+      operator: "::",
+      left: { kind: "binary", operator: "+" },
+      right: {
+        kind: "binary",
+        operator: "::",
+        left: { kind: "number", value: 2 },
+        right: { kind: "name", name: "rest" },
+      },
+    })
+  })
+})
+
 describe("parsePatterns", () => {
   test("parses literal, wildcard and constructor patterns", () => {
     expect(parsePatterns('f _ 1 -2 "hi" true (Pair x (Just y))')).toEqual({
@@ -181,6 +203,42 @@ describe("parsePatterns", () => {
     expect(() => parsePatterns("_ x")).toThrow(
       '"_" cannot be a definition name',
     )
+  })
+
+  test("parses list and cons patterns", () => {
+    expect(parsePatterns("f [] [a, b] (x :: rest)")).toEqual({
+      name: "f",
+      patterns: [
+        { kind: "list", items: [] },
+        {
+          kind: "list",
+          items: [
+            { kind: "name", name: "a" },
+            { kind: "name", name: "b" },
+          ],
+        },
+        {
+          kind: "cons",
+          head: { kind: "name", name: "x" },
+          tail: { kind: "name", name: "rest" },
+        },
+      ],
+    })
+
+    expect(parsePatterns("f ((Just x) :: rest)")).toEqual({
+      name: "f",
+      patterns: [
+        {
+          kind: "cons",
+          head: {
+            kind: "constructor",
+            name: "Just",
+            args: [{ kind: "name", name: "x" }],
+          },
+          tail: { kind: "name", name: "rest" },
+        },
+      ],
+    })
   })
 
   test("rejects builtin names as pattern names", () => {

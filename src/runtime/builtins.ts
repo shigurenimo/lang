@@ -5,7 +5,19 @@ import type { DrawCommand, TaggedValue } from "./types"
 export { show } from "./show"
 
 export function ctor(name: string, ...args: unknown[]): TaggedValue {
-  return [name, ...args]
+  return { $: name, args }
+}
+
+// パターン照合が使う判定。生成コードから1式で呼べるようにランタイムに置く
+export function isCtor(value: unknown, name: string, arity: number): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "$" in value &&
+    (value as TaggedValue).$ === name &&
+    Array.isArray((value as TaggedValue).args) &&
+    (value as TaggedValue).args.length === arity
+  )
 }
 
 export function clear(color: string): DrawCommand {
@@ -85,6 +97,50 @@ export function clamp(value: number, low: number, high: number): number {
   return v < lo ? lo : v > hi ? hi : v
 }
 
+export function map(f: (x: unknown) => unknown, list: unknown[]): unknown[] {
+  return listOf("map", list).map((item) => functionOf("map", f)(item))
+}
+
+export function filter(f: (x: unknown) => unknown, list: unknown[]): unknown[] {
+  return listOf("filter", list).filter((item) => {
+    const keep = functionOf("filter", f)(item)
+    if (typeof keep !== "boolean") {
+      throw new Error(
+        `"filter" expects the function to return true or false, but got ${show(keep)}`,
+      )
+    }
+    return keep
+  })
+}
+
+export function length(list: unknown[]): number {
+  return listOf("length", list).length
+}
+
+export function range(from: number, to: number): number[] {
+  const start = numberOf("range", from)
+  const end = numberOf("range", to)
+  const items: number[] = []
+  for (let n = start; n <= end; n += 1) {
+    items.push(n)
+  }
+  return items
+}
+
+function listOf(name: string, value: unknown): unknown[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`"${name}" expects a list, but got ${show(value)}`)
+  }
+  return value
+}
+
+function functionOf(name: string, value: unknown): (x: unknown) => unknown {
+  if (typeof value !== "function") {
+    throw new Error(`"${name}" expects a function, but got ${show(value)}`)
+  }
+  return value as (x: unknown) => unknown
+}
+
 export function noMatch(name: string, args: unknown[]): never {
   const wildcards = args.map(() => "_").join(" ")
   throw new Error(
@@ -125,8 +181,19 @@ const languageBuiltins = {
   toText,
   abs,
   clamp,
+  map,
+  filter,
+  length,
+  range,
 }
 
 export const builtinNames = new Set<string>(Object.keys(languageBuiltins))
 
-export const builtins = { ctor, noMatch, badArity, ...ops, ...languageBuiltins }
+export const builtins = {
+  ctor,
+  isCtor,
+  noMatch,
+  badArity,
+  ...ops,
+  ...languageBuiltins,
+}

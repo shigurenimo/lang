@@ -146,10 +146,11 @@ const precedence: Record<string, number> = {
   "==": 1,
   "<": 1,
   ">": 1,
-  "+": 2,
-  "-": 2,
-  "*": 3,
-  "/": 3,
+  "::": 2,
+  "+": 3,
+  "-": 3,
+  "*": 4,
+  "/": 4,
 }
 
 function parseBinary(state: State, minPrecedence: number): Expression {
@@ -167,7 +168,9 @@ function parseBinary(state: State, minPrecedence: number): Expression {
     }
 
     advance(state)
-    const right = parseBinary(state, current + 1)
+    // "::" は右結合 (1 :: 2 :: rest)。それ以外は左結合
+    const nextMin = token.value === "::" ? current : current + 1
+    const right = parseBinary(state, nextMin)
     left = { kind: "binary", operator: token.value, left, right }
   }
 
@@ -253,10 +256,26 @@ function parsePrimary(state: State): Expression {
     if (token.value === "{") {
       return parseRecord(state)
     }
+
+    if (token.value === "[") {
+      return parseList(state)
+    }
   }
 
   state.index -= 1
   fail(state, "Expected an expression")
+}
+
+function parseList(state: State): Expression {
+  if (matchSymbol(state, "]")) {
+    return { kind: "list", items: [] }
+  }
+  const items = [parseIf(state)]
+  while (matchSymbol(state, ",")) {
+    items.push(parseIf(state))
+  }
+  expectSymbol(state, "]")
+  return { kind: "list", items }
 }
 
 function parseRecord(state: State): Expression {
@@ -330,7 +349,10 @@ function startsExpression(token: Token | undefined) {
     return token.value === "true" || token.value === "false"
   }
 
-  return token.type === "symbol" && (token.value === "(" || token.value === "{")
+  return (
+    token.type === "symbol" &&
+    (token.value === "(" || token.value === "{" || token.value === "[")
+  )
 }
 
 // --- Patterns ---
@@ -429,30 +451,88 @@ function parsePattern(state: State, bound: Set<string>): Pattern {
   }
 
   if (token.type === "symbol" && token.value === "(") {
-    return parseConstructorPattern(state, bound)
+    return parseParenPattern(state, bound)
+  }
+
+  if (token.type === "symbol" && token.value === "[") {
+    return parseListPattern(state, bound)
   }
 
   fail(state, "Expected a pattern")
 }
 
-function parseConstructorPattern(state: State, bound: Set<string>): Pattern {
+function parseListPattern(state: State, bound: Set<string>): Pattern {
+  expectSymbol(state, "[")
+  if (matchSymbol(state, "]")) {
+    return { kind: "list", items: [] }
+  }
+  const items = [parsePattern(state, bound)]
+  while (matchSymbol(state, ",")) {
+    items.push(parsePattern(state, bound))
+  }
+  expectSymbol(state, "]")
+  return { kind: "list", items }
+}
+
+// 括弧の中は「コンストラクタ+引数」か、任意のパターンの "::" 連結
+function parseParenPattern(state: State, bound: Set<string>): Pattern {
   expectSymbol(state, "(")
-  const name = expectIdentifier(state, 'a constructor name after "("')
-  if (!isConstructorName(name.value)) {
+  const first = parseConsOperand(state, bound)
+
+  if (
+    first.kind === "name" &&
+    !checkSymbol(state, "::") &&
+    !checkSymbol(state, ")")
+  ) {
+    // "(tick x)" — 小文字の名前をコンストラクタのように使っている
     throw new CompileError(
-      `Constructor names start with an uppercase letter, but got "${name.value}"`,
-      name,
+      `Constructor names start with an uppercase letter, but got "${first.name}"`,
+      peek(state),
     )
   }
 
+  if (matchSymbol(state, "::")) {
+    const pattern = withConsTail(state, bound, first)
+    expectSymbol(state, ")")
+    return pattern
+  }
+
+  expectSymbol(state, ")")
+  return first
+}
+
+// "::" の右側 (右結合なので再帰)
+function withConsTail(
+  state: State,
+  bound: Set<string>,
+  head: Pattern,
+): Pattern {
+  const tail = parseConsOperand(state, bound)
+  if (matchSymbol(state, "::")) {
+    return { kind: "cons", head, tail: withConsTail(state, bound, tail) }
+  }
+  return { kind: "cons", head, tail }
+}
+
+// "::" のオペランドになれるパターン。大文字ならコンストラクタ+引数
+function parseConsOperand(state: State, bound: Set<string>): Pattern {
+  const token = peek(state)
+  if (token?.type === "identifier" && isConstructorName(token.value)) {
+    return parseConstructorPattern(state, bound)
+  }
+  return parsePattern(state, bound)
+}
+
+function parseConstructorPattern(state: State, bound: Set<string>): Pattern {
+  const name = expectIdentifier(state, "a constructor name")
+
   const args: Pattern[] = []
-  while (!checkSymbol(state, ")")) {
+  while (!checkSymbol(state, ")") && !checkSymbol(state, "::")) {
     if (isAtEnd(state)) {
       fail(state, `Expected ")" to close the "${name.value}" pattern`)
     }
     args.push(parsePattern(state, bound))
   }
-  advance(state)
 
   return { kind: "constructor", name: name.value, args }
 }

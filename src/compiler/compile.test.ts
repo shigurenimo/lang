@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { builtins } from "../runtime/builtins"
+import { builtins, ctor } from "../runtime/builtins"
 import { compile, evaluate, evaluateFactory } from "./compile"
 
 const source = `
@@ -39,8 +39,11 @@ describe("evaluate", () => {
       view: (model: { x: number; y: number }) => unknown[]
     }
 
-    expect(program.update(["Tick", 5], program.init)).toEqual({ x: 85, y: 80 })
-    expect(program.update(["Down", 10, 20], program.init)).toEqual({
+    expect(program.update(ctor("Tick", 5), program.init)).toEqual({
+      x: 85,
+      y: 80,
+    })
+    expect(program.update(ctor("Down", 10, 20), program.init)).toEqual({
       x: 10,
       y: 20,
     })
@@ -133,8 +136,8 @@ describe("evaluate", () => {
   test("explains when no pattern matches, showing the arguments", () => {
     const program = evaluate("half (Even n) = n / 2")
     const half = program.half as (value: unknown) => number
-    expect(half(["Even", 4])).toBe(2)
-    expect(() => half(["Odd", 3])).toThrow(
+    expect(half(ctor("Even", 4))).toBe(2)
+    expect(() => half(ctor("Odd", 3))).toThrow(
       'No pattern of "half" matched: (Odd 3) — add a final clause like "half _ = ..." to handle the rest',
     )
   })
@@ -196,6 +199,63 @@ describe("runtime guards", () => {
   test("concatenates strings with +", () => {
     const program = evaluate('v = "score: " + toText 42')
     expect(program.v).toBe("score: 42")
+  })
+})
+
+describe("lists", () => {
+  test("builds, matches, and folds lists", () => {
+    const program = evaluate(
+      "sum [] = 0\nsum (x :: rest) = x + sum rest\ntotal = sum [1, 2, 3]\nchain = 1 :: 2 :: [3]\npair [a, b] = a + b\npairSum = pair [40, 2]",
+    )
+    expect(program.total).toBe(6)
+    expect(program.chain).toEqual([1, 2, 3])
+    expect(program.pairSum).toBe(42)
+  })
+
+  test("map, filter, length, and range are guarded builtins", () => {
+    const program = evaluate(
+      "double n = n * 2\ndoubled = map double (range 1 3)\nbig n = n > 1\nbigs = filter big [1, 2, 3]\ncount = length [7, 8]",
+    )
+    expect(program.doubled).toEqual([2, 4, 6])
+    expect(program.bigs).toEqual([2, 3])
+    expect(program.count).toBe(2)
+
+    expect(() => evaluate("bad = map 1 [1]")).toThrow(
+      '"map" expects a function, but got 1',
+    )
+    expect(() => evaluate("bad = length 5")).toThrow(
+      '"length" expects a list, but got 5',
+    )
+    expect(() => evaluate("bad = 1 :: 2")).toThrow(
+      '"::" expects a list on the right, but got 2',
+    )
+    expect(() => evaluate("bad = filter toText [1]")).toThrow(
+      '"filter" expects the function to return true or false, but got "1"',
+    )
+  })
+
+  test("a mapped view renders a dynamic number of draw commands", () => {
+    const program = evaluate(
+      'dot n = circle (n * 30) 50 10\nview m =\n  clear "#111"\n  map dot (range 1 m)',
+    )
+    const view = program.view as (m: number) => unknown[]
+    const drawn = view(3)
+    expect(drawn).toHaveLength(2)
+    expect(drawn[1]).toEqual([
+      { kind: "circle", x: 30, y: 50, radius: 10 },
+      { kind: "circle", x: 60, y: 50, radius: 10 },
+      { kind: "circle", x: 90, y: 50, radius: 10 },
+    ])
+  })
+
+  test("constructors and lists stay distinct values", () => {
+    const program = evaluate(
+      "tagged = toText (Tick 16)\nplain = toText [1, 2]\nsame = Tick 16 == Tick 16\ndifferent = [1] == Tick 1",
+    )
+    expect(program.tagged).toBe("(Tick 16)")
+    expect(program.plain).toBe("[1, 2]")
+    expect(program.same).toBe(true)
+    expect(program.different).toBe(false)
   })
 })
 

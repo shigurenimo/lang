@@ -1,6 +1,20 @@
 import { describe, expect, test } from "bun:test"
 
-import { add, cond, div, eq, field, gt, lt, mul, neg, sub, update } from "./ops"
+import { ctor } from "./builtins"
+import {
+  add,
+  cond,
+  cons,
+  div,
+  eq,
+  field,
+  gt,
+  lt,
+  mul,
+  neg,
+  sub,
+  update,
+} from "./ops"
 
 describe("arithmetic guards", () => {
   test("compute on numbers", () => {
@@ -14,7 +28,7 @@ describe("arithmetic guards", () => {
   })
 
   test("reject non-numbers with the offending value", () => {
-    expect(() => sub(1, ["Tick", 16])).toThrow(
+    expect(() => sub(1, ctor("Tick", 16))).toThrow(
       '"-" expects numbers, but got (Tick 16)',
     )
     expect(() => lt(true, 1)).toThrow('"<" expects numbers, but got true')
@@ -43,6 +57,16 @@ describe("arithmetic guards", () => {
   })
 })
 
+describe("cons", () => {
+  test("prepends to a list and rejects non-lists", () => {
+    expect(cons(1, [2, 3])).toEqual([1, 2, 3])
+    expect(cons("a", [])).toEqual(["a"])
+    expect(() => cons(1, 2)).toThrow(
+      '"::" expects a list on the right, but got 2',
+    )
+  })
+})
+
 describe("cond", () => {
   test("passes booleans through and rejects everything else", () => {
     expect(cond(true)).toBe(true)
@@ -61,14 +85,16 @@ describe("eq", () => {
     expect(eq("a", "a")).toBe(true)
     expect(eq({ x: 1, y: 2 }, { y: 2, x: 1 })).toBe(true)
     expect(eq({ x: 1 }, { x: 1, y: 2 })).toBe(false)
-    expect(eq(["Down", 1, 2], ["Down", 1, 2])).toBe(true)
-    expect(eq(["Down", 1], ["Tick", 1])).toBe(false)
+    expect(eq(ctor("Down", 1, 2), ctor("Down", 1, 2))).toBe(true)
+    expect(eq([1, 2], [1, 2])).toBe(true)
+    expect(eq(ctor("Down", 1), ctor("Tick", 1))).toBe(false)
+    expect(eq(ctor("Down", 1), { $: "Down", args: [1] })).toBe(true)
     expect(eq({ p: { x: 1 } }, { p: { x: 1 } })).toBe(true)
   })
 
   test("returns false across types and rejects functions", () => {
     expect(eq(1, "1")).toBe(false)
-    expect(eq({ x: 1 }, ["X", 1])).toBe(false)
+    expect(eq({ x: 1 }, ctor("X", 1))).toBe(false)
     expect(() => eq(() => 1, 1)).toThrow('"==" cannot compare functions')
   })
 })
@@ -80,7 +106,7 @@ describe("field", () => {
       'The record { x = 1 } has no field "y"',
     )
     expect(() => field(5, "x")).toThrow('Cannot read field "x" of 5')
-    expect(() => field(["Tick", 1], "x")).toThrow(
+    expect(() => field(ctor("Tick", 1), "x")).toThrow(
       'Cannot read field "x" of (Tick 1)',
     )
   })

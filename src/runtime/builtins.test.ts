@@ -21,9 +21,9 @@ describe("show", () => {
     expect(show(1.5)).toBe("1.5")
     expect(show("hi")).toBe('"hi"')
     expect(show(true)).toBe("true")
-    expect(show(["Tick", 16])).toBe("(Tick 16)")
-    expect(show(["Down", 10, 20])).toBe("(Down 10 20)")
-    expect(show(["Ready"])).toBe("Ready")
+    expect(show(ctor("Tick", 16))).toBe("(Tick 16)")
+    expect(show(ctor("Down", 10, 20))).toBe("(Down 10 20)")
+    expect(show(ctor("Ready"))).toBe("Ready")
     expect(show({ x: 1, y: "a" })).toBe('{ x = 1, y = "a" }')
     expect(show({})).toBe("{}")
     expect(show([1, 2])).toBe("[1, 2]")
@@ -32,16 +32,16 @@ describe("show", () => {
 
 describe("noMatch", () => {
   test("throws a readable error with a catch-all hint", () => {
-    expect(() => noMatch("update", [["Down", 1, 2], { x: 0 }])).toThrow(
+    expect(() => noMatch("update", [ctor("Down", 1, 2), { x: 0 }])).toThrow(
       'No pattern of "update" matched: (Down 1 2), { x = 0 }',
     )
   })
 
   test("suggests a final clause with one wildcard per argument", () => {
-    expect(() => noMatch("update", [["Down", 1, 2], { x: 0 }])).toThrow(
+    expect(() => noMatch("update", [ctor("Down", 1, 2), { x: 0 }])).toThrow(
       'No pattern of "update" matched: (Down 1 2), { x = 0 } — add a final clause like "update _ _ = ..." to handle the rest',
     )
-    expect(() => noMatch("half", [["Odd", 3]])).toThrow(
+    expect(() => noMatch("half", [ctor("Odd", 3)])).toThrow(
       'No pattern of "half" matched: (Odd 3) — add a final clause like "half _ = ..." to handle the rest',
     )
   })
@@ -49,8 +49,8 @@ describe("noMatch", () => {
 
 describe("ctor", () => {
   test("creates tagged value array", () => {
-    expect(ctor("Tick", 16)).toEqual(["Tick", 16])
-    expect(ctor("Down", 10, 20)).toEqual(["Down", 10, 20])
+    expect(ctor("Tick", 16)).toEqual({ $: "Tick", args: [16] })
+    expect(ctor("Down", 10, 20)).toEqual({ $: "Down", args: [10, 20] })
   })
 })
 
@@ -73,7 +73,7 @@ describe("toText", () => {
     expect(toText(42)).toBe("42")
     expect(toText("hi")).toBe("hi")
     expect(toText(true)).toBe("true")
-    expect(toText(["Down", 1, 2])).toBe("(Down 1 2)")
+    expect(toText(ctor("Down", 1, 2))).toBe("(Down 1 2)")
     expect(toText({ x: 1 })).toBe("{ x = 1 }")
     expect(() => toText(() => 1)).toThrow('"toText" cannot convert a function')
   })

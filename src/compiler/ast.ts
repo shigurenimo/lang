@@ -31,6 +31,8 @@ export type Pattern =
   | { kind: "string"; value: string }
   | { kind: "boolean"; value: boolean }
   | { kind: "constructor"; name: string; args: Pattern[] }
+  | { kind: "list"; items: Pattern[] }
+  | { kind: "cons"; head: Pattern; tail: Pattern }
 
 export type Expression =
   | { kind: "name"; name: string; line: number; column: number }
@@ -56,6 +58,7 @@ export type Expression =
   | { kind: "update"; base: Expression; fields: RecordField[] }
   | { kind: "field"; target: Expression; name: string }
   | { kind: "sequence"; items: Expression[] }
+  | { kind: "list"; items: Expression[] }
   | { kind: "block"; bindings: LocalBinding[]; result: Expression }
 
 export type RecordField = {

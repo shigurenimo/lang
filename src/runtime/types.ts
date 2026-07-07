@@ -1,4 +1,4 @@
-export type TaggedValue = [string, ...unknown[]]
+export type TaggedValue = { $: string; args: unknown[] }
 
 export type DrawCommand =
   | { kind: "clear"; color: string }

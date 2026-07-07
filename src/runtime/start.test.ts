@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { circle, clear, fill } from "./builtins"
+import { circle, clear, ctor, fill } from "./builtins"
+import { isCtorValue } from "./show"
 import { start } from "./start"
 
 describe("start", () => {
@@ -41,8 +42,11 @@ describe("start", () => {
       {
         init: { x: 5, y: 5 },
         update: (message, model) => {
-          if (Array.isArray(message) && message[0] === "Down") {
-            return { x: message[1] as number, y: message[2] as number }
+          if (isCtorValue(message) && message.$ === "Down") {
+            return {
+              x: message.args[0] as number,
+              y: message.args[1] as number,
+            }
           }
           return model
         },
@@ -61,7 +65,7 @@ describe("start", () => {
     listeners.get("pointerdown")?.({ offsetX: 20, offsetY: 30 })
     expect(runtime.getModel()).toEqual({ x: 20, y: 30 })
 
-    runtime.dispatch(["Down", 40, 50])
+    runtime.dispatch(ctor("Down", 40, 50))
     expect(runtime.getModel()).toEqual({ x: 40, y: 50 })
 
     runtime.stop()
@@ -92,7 +96,7 @@ describe("start", () => {
 
     runtime.stop()
     expect(() => runtime.stop()).not.toThrow()
-    expect(() => runtime.dispatch(["Down", 1, 2])).toThrow(
+    expect(() => runtime.dispatch(ctor("Down", 1, 2))).toThrow(
       'Cannot dispatch after "stop" was called',
     )
     // reading is still allowed
@@ -122,8 +126,8 @@ describe("start", () => {
     start(canvas, {
       init: 0,
       update: (message: unknown, model: number) => {
-        if (Array.isArray(message) && message[0] === "Down") {
-          downs.push([message[1] as number, message[2] as number])
+        if (isCtorValue(message) && message.$ === "Down") {
+          downs.push([message.args[0] as number, message.args[1] as number])
         }
         return model
       },
@@ -154,8 +158,8 @@ describe("start", () => {
     start(canvas, {
       init: 0,
       update: (message: unknown, model: number) => {
-        if (Array.isArray(message) && message[0] === "Down") {
-          downs.push([message[1] as number, message[2] as number])
+        if (isCtorValue(message) && message.$ === "Down") {
+          downs.push([message.args[0] as number, message.args[1] as number])
         }
         return model
       },
@@ -192,7 +196,7 @@ describe("start", () => {
       view: () => [],
     })
 
-    expect(() => runtime.dispatch(["Down", 1, 2])).toThrow(
+    expect(() => runtime.dispatch(ctor("Down", 1, 2))).toThrow(
       'No pattern of "update" matched',
     )
     expect(calls.some((call) => call.startsWith("fillRect:"))).toBe(true)

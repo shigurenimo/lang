@@ -17,6 +17,9 @@ export type SymbolToken =
   | "=="
   | "<"
   | ">"
+  | "["
+  | "]"
+  | "::"
 
 type TokenPosition = {
   line: number
@@ -189,11 +192,12 @@ function readIdentifier(source: string, start: number) {
   return source.slice(start, index)
 }
 
-const symbols = new Set<string>("(){},.=+-*/<>".split(""))
+const symbols = new Set<string>("(){}[],.=+-*/<>".split(""))
 
 function readSymbol(source: string, start: number): SymbolToken | null {
-  if (source.slice(start, start + 2) === "==") {
-    return "=="
+  const two = source.slice(start, start + 2)
+  if (two === "==" || two === "::") {
+    return two
   }
 
   const one = source[start]!

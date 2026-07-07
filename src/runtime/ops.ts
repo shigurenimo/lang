@@ -1,4 +1,4 @@
-import { show } from "./show"
+import { isCtorValue, show } from "./show"
 
 // Runtime guards behind every operator the language has. Compiled code calls
 // these instead of the raw JavaScript operators, so a type mismatch fails
@@ -71,6 +71,10 @@ export function eq(left: unknown, right: unknown): boolean {
     )
   }
 
+  if (isCtorValue(left) && isCtorValue(right)) {
+    return left.$ === right.$ && eq(left.args, right.args)
+  }
+
   if (isRecord(left) && isRecord(right)) {
     const names = Object.keys(left)
     return (
@@ -109,6 +113,13 @@ export function update(
   return { ...base, ...fields }
 }
 
+export function cons(head: unknown, tail: unknown): unknown[] {
+  if (!Array.isArray(tail)) {
+    throw new Error(`"::" expects a list on the right, but got ${show(tail)}`)
+  }
+  return [head, ...tail]
+}
+
 function num(operator: string, value: unknown): number {
   if (typeof value !== "number") {
     const hint =
@@ -123,5 +134,10 @@ function num(operator: string, value: unknown): number {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !isCtorValue(value)
+  )
 }

@@ -135,6 +135,7 @@ export function compileExpression(expression: Expression): string {
     case "field":
       return `runtime.field(${compileExpression(expression.target)}, ${JSON.stringify(expression.name)})`
     case "sequence":
+    case "list":
       return `[${expression.items.map(compileExpression).join(", ")}]`
     case "block":
       return `(() => {\n${compileBindings(expression.bindings)}return ${compileExpression(expression.result)};\n})()`
@@ -153,6 +154,7 @@ function compileBindings(bindings: LocalBinding[]) {
 // Every operator routes through a runtime guard so type mismatches fail
 // loudly (see src/runtime/ops.ts).
 const operatorFunctions: Record<string, string> = {
+  "::": "cons",
   "+": "add",
   "-": "sub",
   "*": "mul",
@@ -211,6 +213,40 @@ export function compilePattern(
       return { checks: [`${value} === ${pattern.value}`], bindings: [] }
     case "constructor":
       return compileConstructor(pattern, value)
+    case "list":
+      return compileListPattern(pattern, value)
+    case "cons":
+      return compileConsPattern(pattern, value)
+  }
+}
+
+function compileListPattern(
+  pattern: Extract<Pattern, { kind: "list" }>,
+  value: string,
+): PatternCompilation {
+  const checks = [
+    `Array.isArray(${value})`,
+    `${value}.length === ${pattern.items.length}`,
+  ]
+  const bindings: string[] = []
+  pattern.items.forEach((item, index) => {
+    const compiled = compilePattern(item, `${value}[${index}]`)
+    checks.push(...compiled.checks)
+    bindings.push(...compiled.bindings)
+  })
+  return { checks, bindings }
+}
+
+function compileConsPattern(
+  pattern: Extract<Pattern, { kind: "cons" }>,
+  value: string,
+): PatternCompilation {
+  const checks = [`Array.isArray(${value})`, `${value}.length >= 1`]
+  const head = compilePattern(pattern.head, `${value}[0]`)
+  const tail = compilePattern(pattern.tail, `${value}.slice(1)`)
+  return {
+    checks: [...checks, ...head.checks, ...tail.checks],
+    bindings: [...head.bindings, ...tail.bindings],
   }
 }
 
@@ -219,14 +255,12 @@ function compileConstructor(
   value: string,
 ): PatternCompilation {
   const checks = [
-    `Array.isArray(${value})`,
-    `${value}[0] === ${JSON.stringify(pattern.name)}`,
-    `${value}.length === ${pattern.args.length + 1}`,
+    `runtime.isCtor(${value}, ${JSON.stringify(pattern.name)}, ${pattern.args.length})`,
   ]
   const bindings: string[] = []
 
   pattern.args.forEach((argument, index) => {
-    const compiled = compilePattern(argument, `${value}[${index + 1}]`)
+    const compiled = compilePattern(argument, `${value}.args[${index}]`)
     checks.push(...compiled.checks)
     bindings.push(...compiled.bindings)
   })
