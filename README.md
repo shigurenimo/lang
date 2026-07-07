@@ -141,7 +141,8 @@ the next model; messages are `Tick dt` (each animation frame, dt in ms) and
 `evaluate(source)` compiles and returns the program's bindings; compile
 errors throw with line, column, and a source excerpt. `start(canvas,
 program, options)` runs the loop and returns `{ dispatch, render, getModel,
-stop }`.
+stop }`. A runtime error in `update` or `view` is drawn onto the canvas as
+well as thrown, so a mistake is visible without opening the console.
 
 ## Development
 

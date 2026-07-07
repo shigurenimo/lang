@@ -21,6 +21,7 @@ export type CanvasContextLike = {
   canvas?: { width: number; height: number }
   fillStyle?: string
   strokeStyle?: string
+  font?: string
   lineWidth?: number
   beginPath?: () => void
   arc?: (
@@ -40,6 +41,8 @@ export type CanvasContextLike = {
 export type CanvasLike = {
   width?: number
   height?: number
+  clientWidth?: number
+  clientHeight?: number
   getContext: (kind: "2d") => CanvasContextLike | null
   addEventListener?: (type: string, listener: (event: any) => void) => void
   removeEventListener?: (type: string, listener: (event: any) => void) => void

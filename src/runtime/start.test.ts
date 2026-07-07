@@ -68,4 +68,136 @@ describe("start", () => {
     expect(listeners.has("pointerdown")).toBe(false)
     expect(calls).not.toHaveLength(0)
   })
+
+  test("rejects dispatch after stop, but stop is idempotent", () => {
+    const context = {
+      canvas: { width: 100, height: 100 },
+      fillStyle: "",
+      fillRect: () => {},
+      fillText: () => {},
+    }
+    const canvas = {
+      width: 100,
+      height: 100,
+      getContext: () => context,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+
+    const runtime = start(
+      canvas,
+      { init: 0, update: (_message, model) => model, view: () => [] },
+      { animate: false, pointer: true },
+    )
+
+    runtime.stop()
+    expect(() => runtime.stop()).not.toThrow()
+    expect(() => runtime.dispatch(["Down", 1, 2])).toThrow(
+      'Cannot dispatch after "stop" was called',
+    )
+    // reading is still allowed
+    expect(runtime.getModel()).toBe(0)
+    expect(() => runtime.render()).not.toThrow()
+  })
+
+  test("scales pointer coordinates by the CSS display size", () => {
+    const downs: Array<[number, number]> = []
+    const handler: { current?: (event: any) => void } = {}
+    const canvas = {
+      width: 400,
+      height: 400,
+      clientWidth: 800,
+      clientHeight: 800,
+      getContext: () => ({
+        canvas: { width: 400, height: 400 },
+        fillRect: () => {},
+        fillText: () => {},
+      }),
+      addEventListener: (_type: string, listener: (event: any) => void) => {
+        handler.current = listener
+      },
+      removeEventListener: () => {},
+    }
+
+    start(canvas, {
+      init: 0,
+      update: (message: unknown, model: number) => {
+        if (Array.isArray(message) && message[0] === "Down") {
+          downs.push([message[1] as number, message[2] as number])
+        }
+        return model
+      },
+      view: () => [],
+    })
+
+    handler.current?.({ offsetX: 100, offsetY: 200 })
+    expect(downs).toEqual([[50, 100]])
+  })
+
+  test("uses raw pointer coordinates without clientWidth", () => {
+    const downs: Array<[number, number]> = []
+    const handler: { current?: (event: any) => void } = {}
+    const canvas = {
+      width: 400,
+      height: 400,
+      getContext: () => ({
+        canvas: { width: 400, height: 400 },
+        fillRect: () => {},
+        fillText: () => {},
+      }),
+      addEventListener: (_type: string, listener: (event: any) => void) => {
+        handler.current = listener
+      },
+      removeEventListener: () => {},
+    }
+
+    start(canvas, {
+      init: 0,
+      update: (message: unknown, model: number) => {
+        if (Array.isArray(message) && message[0] === "Down") {
+          downs.push([message[1] as number, message[2] as number])
+        }
+        return model
+      },
+      view: () => [],
+    })
+
+    handler.current?.({ offsetX: 100, offsetY: 200 })
+    expect(downs).toEqual([[100, 200]])
+  })
+
+  test("draws runtime errors to the canvas and rethrows", () => {
+    const calls: string[] = []
+    const context = {
+      canvas: { width: 400, height: 400 },
+      fillStyle: "",
+      font: "",
+      fillRect: (x: number, y: number, width: number, height: number) =>
+        calls.push(`fillRect:${x},${y},${width},${height}`),
+      fillText: (value: string) => calls.push(`fillText:${value}`),
+    }
+    const canvas = {
+      width: 400,
+      height: 400,
+      getContext: () => context,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+
+    const runtime = start(canvas, {
+      init: 0,
+      update: () => {
+        throw new Error('No pattern of "update" matched (Down 1 2)')
+      },
+      view: () => [],
+    })
+
+    expect(() => runtime.dispatch(["Down", 1, 2])).toThrow(
+      'No pattern of "update" matched',
+    )
+    expect(calls.some((call) => call.startsWith("fillRect:"))).toBe(true)
+    expect(
+      calls.some((call) => call.includes('No pattern of "update" matched')),
+    ).toBe(true)
+  })
 })
