@@ -26,9 +26,7 @@ export function brandDrawCommand(command: DrawCommand): DrawCommand {
 }
 
 export function isDrawCommand(value: unknown): value is DrawCommand {
-  return (
-    typeof value === "object" && value !== null && drawCommandBrand.has(value)
-  )
+  return typeof value === "object" && value !== null && drawCommandBrand.has(value)
 }
 
 export type RuntimeProgram<Model = unknown> = {

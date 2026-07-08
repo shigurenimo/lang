@@ -10,22 +10,14 @@ import {
   SCREEN_SIZES,
 } from "./types"
 
-function renderError(
-  context: CanvasContextLike,
-  screen: number,
-  message: string,
-) {
+function renderError(context: CanvasContextLike, screen: number, message: string) {
   context.fillStyle = "#7f1d1d"
   context.fillRect?.(0, 0, screen, screen)
   context.fillStyle = "#ffffff"
   const columns = Math.max(1, Math.floor((screen - 8) / CHAR_W))
   let y = 6
   for (const paragraph of message.split("\n")) {
-    for (
-      let start = 0;
-      start < Math.max(1, paragraph.length);
-      start += columns
-    ) {
+    for (let start = 0; start < Math.max(1, paragraph.length); start += columns) {
       drawText(context, paragraph.slice(start, start + columns), 4, y)
       y += LINE_H + 1
     }
@@ -99,11 +91,7 @@ export function start<Model>(
     try {
       return run()
     } catch (error) {
-      renderError(
-        context,
-        screen,
-        error instanceof Error ? error.message : String(error),
-      )
+      renderError(context, screen, error instanceof Error ? error.message : String(error))
       throw error
     }
   }
@@ -130,9 +118,7 @@ export function start<Model>(
     const rawY = event.offsetY ?? 0
     const { width, height, clientWidth, clientHeight } = canvas
     const x =
-      width && clientWidth && width > 0 && clientWidth > 0
-        ? rawX * (width / clientWidth)
-        : rawX
+      width && clientWidth && width > 0 && clientWidth > 0 ? rawX * (width / clientWidth) : rawX
     const y =
       height && clientHeight && height > 0 && clientHeight > 0
         ? rawY * (height / clientHeight)
@@ -195,10 +181,7 @@ export function start<Model>(
     getModel: () => model,
     stop: () => {
       stopped = true
-      if (
-        frame !== -1 &&
-        typeof globalThis.cancelAnimationFrame === "function"
-      ) {
+      if (frame !== -1 && typeof globalThis.cancelAnimationFrame === "function") {
         globalThis.cancelAnimationFrame(frame)
       }
       if (resolvedOptions.pointer) {

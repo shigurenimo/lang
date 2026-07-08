@@ -1,10 +1,9 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 
 import { CompileError } from "./error"
 import { tokenize } from "./tokenize"
 
-const kinds = (source: string) =>
-  tokenize(source).map((token) => [token.type, token.value])
+const kinds = (source: string) => tokenize(source).map((token) => [token.type, token.value])
 
 describe("tokenize", () => {
   test("tokenizes a record update expression", () => {
@@ -103,9 +102,7 @@ describe("tokenize", () => {
       throw new Error("expected a CompileError")
     } catch (error) {
       expect(error).toBeInstanceOf(CompileError)
-      expect((error as CompileError).message).toContain(
-        'Unexpected character "@"',
-      )
+      expect((error as CompileError).message).toContain('Unexpected character "@"')
       expect((error as CompileError).line).toBe(2)
       expect((error as CompileError).column).toBe(3)
     }

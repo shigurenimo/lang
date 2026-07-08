@@ -36,14 +36,7 @@ type TokenBody =
 
 export type Token = TokenPosition & TokenBody
 
-const keywords = new Set<Keyword>([
-  "if",
-  "then",
-  "else",
-  "with",
-  "true",
-  "false",
-])
+const keywords = new Set<Keyword>(["if", "then", "else", "with", "true", "false"])
 
 export function tokenize(source: string, startLine = 1): Token[] {
   const tokens: Token[] = []
@@ -125,12 +118,7 @@ export function describeToken(token: Token): string {
   return `"${token.value}"`
 }
 
-function readString(
-  source: string,
-  start: number,
-  line: number,
-  column: number,
-) {
+function readString(source: string, start: number, line: number, column: number) {
   let value = ""
   let index = start + 1
 
@@ -143,16 +131,12 @@ function readString(
 
     if (char === "\\") {
       const next = source[index + 1]
-      const escaped =
-        next === "n" ? "\n" : next === '"' || next === "\\" ? next : null
+      const escaped = next === "n" ? "\n" : next === '"' || next === "\\" ? next : null
       if (escaped === null) {
-        throw new CompileError(
-          `Unsupported escape sequence "\\${next ?? ""}"`,
-          {
-            line,
-            column: column + index - start,
-          },
-        )
+        throw new CompileError(`Unsupported escape sequence "\\${next ?? ""}"`, {
+          line,
+          column: column + index - start,
+        })
       }
       value += escaped
       index += 2

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 
 import { circle, clear, fill, frame, rect, sprite, text } from "./builtins"
 import { renderCommands } from "./render"
@@ -13,9 +13,7 @@ describe("renderCommands", () => {
   test("rejects a record that merely looks like a draw command", () => {
     // "kind" は普通のフィールド名なので、形だけならレコードで偽造できて
     // しまう。ビルトインの焼き印がないものは検証済みとは見なさない
-    expect(() =>
-      renderCommands({}, [{ kind: "clear", color: "red" } as never]),
-    ).toThrow(
+    expect(() => renderCommands({}, [{ kind: "clear", color: "red" } as never])).toThrow(
       '"view" must return draw commands, but got { kind = "clear", color = "red" }',
     )
   })

@@ -22,9 +22,7 @@ export function show(value: unknown): string {
   }
 
   if (isCtorValue(value)) {
-    return value.args.length === 0
-      ? value.$
-      : `(${value.$} ${value.args.map(show).join(" ")})`
+    return value.args.length === 0 ? value.$ : `(${value.$} ${value.args.map(show).join(" ")})`
   }
 
   if (Array.isArray(value)) {

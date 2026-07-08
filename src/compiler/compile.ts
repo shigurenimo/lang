@@ -1,9 +1,4 @@
-import {
-  beginDefiningValues,
-  builtinNames,
-  builtins,
-  endDefiningValues,
-} from "../runtime/builtins"
+import { beginDefiningValues, builtinNames, builtins, endDefiningValues } from "../runtime/builtins"
 import type {
   Definition,
   Expression,
@@ -40,10 +35,7 @@ export function evaluate(source: string) {
   return evaluateFactory(compile(source))
 }
 
-export function evaluateFactory(
-  factorySource: string,
-  runtime: typeof builtins = builtins,
-) {
+export function evaluateFactory(factorySource: string, runtime: typeof builtins = builtins) {
   const factory = new Function(factorySource)() as (
     runtime: typeof builtins,
   ) => Record<string, unknown>
@@ -96,9 +88,7 @@ function compileFunctionDefinition(definition: FunctionDefinition) {
     if (clause.body.kind === "block") {
       // 節の本体では IIFE を挟まず、束縛をそのまま文として並べる
       for (const binding of clause.body.bindings) {
-        lines.push(
-          `const ${mangle(binding.name)} = ${compileExpression(binding.value)};`,
-        )
+        lines.push(`const ${mangle(binding.name)} = ${compileExpression(binding.value)};`)
       }
       lines.push(`return ${compileExpression(clause.body.result)};`)
     } else {
@@ -107,9 +97,7 @@ function compileFunctionDefinition(definition: FunctionDefinition) {
     lines.push("}")
   }
 
-  lines.push(
-    `runtime.noMatch(${JSON.stringify(definition.name)}, [${args.join(", ")}]);`,
-  )
+  lines.push(`runtime.noMatch(${JSON.stringify(definition.name)}, [${args.join(", ")}]);`)
   lines.push("}")
   return lines.join("\n")
 }
@@ -154,10 +142,7 @@ export function compileExpression(expression: Expression): string {
 
 function compileBindings(bindings: LocalBinding[]) {
   return bindings
-    .map(
-      (binding) =>
-        `const ${mangle(binding.name)} = ${compileExpression(binding.value)};\n`,
-    )
+    .map((binding) => `const ${mangle(binding.name)} = ${compileExpression(binding.value)};\n`)
     .join("")
 }
 
@@ -176,10 +161,7 @@ const operatorFunctions: Record<string, string> = {
 
 function compileFields(fields: { name: string; value: Expression }[]) {
   return fields
-    .map(
-      (field) =>
-        `${JSON.stringify(field.name)}: ${compileExpression(field.value)}`,
-    )
+    .map((field) => `${JSON.stringify(field.name)}: ${compileExpression(field.value)}`)
     .join(", ")
 }
 
@@ -187,8 +169,7 @@ function compileCall(expression: Extract<Expression, { kind: "call" }>) {
   const { callee, args } = expression
 
   if (callee.kind === "name" && isConstructorName(callee.name)) {
-    const rest =
-      args.length === 0 ? "" : `, ${args.map(compileExpression).join(", ")}`
+    const rest = args.length === 0 ? "" : `, ${args.map(compileExpression).join(", ")}`
     return `runtime.ctor(${JSON.stringify(callee.name)}${rest})`
   }
 
@@ -215,10 +196,7 @@ export type PatternCompilation = {
   bindings: string[]
 }
 
-export function compilePattern(
-  pattern: Pattern,
-  value: string,
-): PatternCompilation {
+export function compilePattern(pattern: Pattern, value: string): PatternCompilation {
   switch (pattern.kind) {
     case "wildcard":
       return { checks: [], bindings: [] }
@@ -249,10 +227,7 @@ function compileListPattern(
   pattern: Extract<Pattern, { kind: "list" }>,
   value: string,
 ): PatternCompilation {
-  const checks = [
-    `Array.isArray(${value})`,
-    `${value}.length === ${pattern.items.length}`,
-  ]
+  const checks = [`Array.isArray(${value})`, `${value}.length === ${pattern.items.length}`]
   const bindings: string[] = []
   pattern.items.forEach((item, index) => {
     const compiled = compilePattern(item, `${value}[${index}]`)

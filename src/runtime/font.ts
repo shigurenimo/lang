@@ -76,12 +76,7 @@ const GLYPHS: Record<string, string[]> = {
 
 const FALLBACK: string[] = ["XXXX", "X..X", "X..X", "X..X", "XXXX"]
 
-export function drawText(
-  context: CanvasContextLike,
-  value: string,
-  x: number,
-  y: number,
-): void {
+export function drawText(context: CanvasContextLike, value: string, x: number, y: number): void {
   let originX = Math.round(x)
   const originY = Math.round(y)
   for (const raw of value) {

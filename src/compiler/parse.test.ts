@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 
 import { parseExpression, parsePatterns, parseProgram } from "./parse"
 
@@ -124,22 +124,14 @@ describe("parseExpression", () => {
 
   test("rejects __proto__ as a field name", () => {
     expect(() => parseExpression("{ __proto__ = 1 }")).toThrow("__proto__")
-    expect(() => parseExpression("{ m with __proto__ = 1 }")).toThrow(
-      "__proto__",
-    )
+    expect(() => parseExpression("{ m with __proto__ = 1 }")).toThrow("__proto__")
     expect(() => parseExpression("m.__proto__")).toThrow("__proto__")
   })
 
   test("describes unexpected input", () => {
-    expect(() => parseExpression("f x )")).toThrow(
-      'Expected the line to end but found ")"',
-    )
-    expect(() => parseExpression("f (")).toThrow(
-      "Expected an expression but the line ended",
-    )
-    expect(() => parseExpression("{ x = }")).toThrow(
-      'Expected an expression but found "}"',
-    )
+    expect(() => parseExpression("f x )")).toThrow('Expected the line to end but found ")"')
+    expect(() => parseExpression("f (")).toThrow("Expected an expression but the line ended")
+    expect(() => parseExpression("{ x = }")).toThrow('Expected an expression but found "}"')
   })
 })
 
@@ -200,9 +192,7 @@ describe("parsePatterns", () => {
     expect(() => parsePatterns("Foo x")).toThrow(
       "Definition names must start with a lowercase letter",
     )
-    expect(() => parsePatterns("_ x")).toThrow(
-      '"_" cannot be a definition name',
-    )
+    expect(() => parsePatterns("_ x")).toThrow('"_" cannot be a definition name')
   })
 
   test("parses list and cons patterns", () => {
@@ -249,9 +239,7 @@ describe("parsePatterns", () => {
 
   test("rejects lowercase constructor patterns and unclosed parens", () => {
     expect(() => parsePatterns("f (tick x)")).toThrow("Constructor names")
-    expect(() => parsePatterns("f (Tick x")).toThrow(
-      'Expected ")" to close the "Tick" pattern',
-    )
+    expect(() => parsePatterns("f (Tick x")).toThrow('Expected ")" to close the "Tick" pattern')
   })
 })
 
@@ -301,9 +289,7 @@ view m =
   })
 
   test("does not split on == or on = inside strings", () => {
-    expect(
-      parseProgram("isOne x = if x == 1 then true else false").definitions,
-    ).toHaveLength(1)
+    expect(parseProgram("isOne x = if x == 1 then true else false").definitions).toHaveLength(1)
 
     expect(parseProgram('f "a=b" = 1').definitions[0]).toMatchObject({
       kind: "function",
@@ -318,10 +304,7 @@ init = 0
 
 double x = x * 2 # doubled
 `.trim()
-    expect(parseProgram(source).definitions.map((d) => d.name)).toEqual([
-      "init",
-      "double",
-    ])
+    expect(parseProgram(source).definitions.map((d) => d.name)).toEqual(["init", "double"])
   })
 
   test("parses local bindings before the result", () => {
@@ -340,8 +323,7 @@ double x = x * 2 # doubled
   })
 
   test("local bindings compose with a draw-list result", () => {
-    const source =
-      'view m =\n  shade = "rgb(0, " + toText m + ", 0)"\n  clear "#111"\n  fill shade'
+    const source = 'view m =\n  shade = "rgb(0, " + toText m + ", 0)"\n  clear "#111"\n  fill shade'
     const view = parseProgram(source).definitions[0]!
     if (view.kind === "function") {
       expect(view.clauses[0]?.body).toMatchObject({
@@ -362,9 +344,7 @@ double x = x * 2 # doubled
     expect(() => parseProgram("f x =\n  g y = y\n  g x")).toThrow(
       'Local functions are not supported — define "g" at the top level',
     )
-    expect(() => parseProgram("f x =\n  a =\n  1")).toThrow(
-      'Expected an expression after "="',
-    )
+    expect(() => parseProgram("f x =\n  a =\n  1")).toThrow('Expected an expression after "="')
     expect(() => parseProgram("f x =\n  Foo = 1\n  1")).toThrow(
       'Local names must start with a lowercase letter, but got "Foo"',
     )
@@ -386,21 +366,13 @@ double x = x * 2 # doubled
   })
 
   test("reports a missing = at the end of the line", () => {
-    expect(() => parseProgram("view m")).toThrow(
-      'Expected "=" in this definition',
-    )
+    expect(() => parseProgram("view m")).toThrow('Expected "=" in this definition')
   })
 
   test("rejects duplicate definitions in both directions", () => {
-    expect(() => parseProgram("x = 1\nx = 2")).toThrow(
-      '"x" is already defined on line 1',
-    )
-    expect(() => parseProgram("x = 1\nx y = 2")).toThrow(
-      '"x" is already defined on line 1',
-    )
-    expect(() => parseProgram("f y = 2\nf = 1")).toThrow(
-      '"f" is already defined on line 1',
-    )
+    expect(() => parseProgram("x = 1\nx = 2")).toThrow('"x" is already defined on line 1')
+    expect(() => parseProgram("x = 1\nx y = 2")).toThrow('"x" is already defined on line 1')
+    expect(() => parseProgram("f y = 2\nf = 1")).toThrow('"f" is already defined on line 1')
   })
 
   test("rejects clauses with different arities", () => {
@@ -419,15 +391,9 @@ double x = x * 2 # doubled
     expect(() => parseProgram("view m = circle m.x m.y")).toThrow(
       '"circle" takes 3 arguments, but got 2',
     )
-    expect(() => parseProgram("f x y = x\nmain = f 1")).toThrow(
-      '"f" takes 2 arguments, but got 1',
-    )
-    expect(() => parseProgram("f x = x\nmain = f 1 2")).toThrow(
-      '"f" takes 1 argument, but got 2',
-    )
-    expect(() => parseProgram("v = clamp 1 2")).toThrow(
-      '"clamp" takes 3 arguments, but got 2',
-    )
+    expect(() => parseProgram("f x y = x\nmain = f 1")).toThrow('"f" takes 2 arguments, but got 1')
+    expect(() => parseProgram("f x = x\nmain = f 1 2")).toThrow('"f" takes 1 argument, but got 2')
+    expect(() => parseProgram("v = clamp 1 2")).toThrow('"clamp" takes 3 arguments, but got 2')
   })
 
   test("skips the arity check when a pattern name shadows a function", () => {
@@ -436,42 +402,28 @@ double x = x * 2 # doubled
   })
 
   test("explains indentation problems", () => {
-    expect(() => parseProgram("init = 1\n  stray")).toThrow(
-      "Unexpected indentation",
+    expect(() => parseProgram("init = 1\n  stray")).toThrow("Unexpected indentation")
+    expect(() => parseProgram("\tinit = 1")).toThrow("Indent with spaces, not tabs")
+    expect(() => parseProgram('view m =\n  clear "#111"\n   circle 1 2 3')).toThrow(
+      "Expected 2 spaces of indentation",
     )
-    expect(() => parseProgram("\tinit = 1")).toThrow(
-      "Indent with spaces, not tabs",
-    )
-    expect(() =>
-      parseProgram('view m =\n  clear "#111"\n   circle 1 2 3'),
-    ).toThrow("Expected 2 spaces of indentation")
-    expect(() => parseProgram("f =")).toThrow(
-      'Expected an indented body after "f ="',
-    )
+    expect(() => parseProgram("f =")).toThrow('Expected an indented body after "f ="')
   })
 
   test("rejects unknown names and suggests near misses", () => {
     expect(() => parseProgram("view m = circl m.x m.y 20")).toThrow(
       'Unknown name "circl". Did you mean "circle"?',
     )
-    expect(() => parseProgram("init = somethingElse")).toThrow(
-      'Unknown name "somethingElse"',
-    )
-    expect(() => parseProgram("f m = { q with x = 1 }")).toThrow(
-      'Unknown name "q"',
-    )
-    expect(() => parseProgram("init = _")).toThrow(
-      '"_" can only be used as a pattern',
-    )
+    expect(() => parseProgram("init = somethingElse")).toThrow('Unknown name "somethingElse"')
+    expect(() => parseProgram("f m = { q with x = 1 }")).toThrow('Unknown name "q"')
+    expect(() => parseProgram("init = _")).toThrow('"_" can only be used as a pattern')
   })
 
   test("rejects random inside a value definition", () => {
     expect(() => parseProgram("spot = { x = random 0 16 }")).toThrow(
       '"spot" is computed once — "random" here would freeze a single roll. Give "spot" a parameter to make it a function, or roll inside "update".',
     )
-    expect(() => parseProgram("v =\n  r = random 0 9\n  r + 1")).toThrow(
-      '"v" is computed once',
-    )
+    expect(() => parseProgram("v =\n  r = random 0 9\n  r + 1")).toThrow('"v" is computed once')
     // 関数の本体では自由
     expect(parseProgram("roll _ = random 0 9").definitions).toHaveLength(1)
   })
@@ -502,25 +454,18 @@ double x = x * 2 # doubled
     expect(() => parseProgram("f x = 1\nf 1 = 2")).toThrow(
       'This clause of "f" can never match — the clause on line 1 already covers it',
     )
-    expect(() => parseProgram("f (Just x) = 1\nf (Just 1) = 2")).toThrow(
-      "can never match",
-    )
+    expect(() => parseProgram("f (Just x) = 1\nf (Just 1) = 2")).toThrow("can never match")
   })
 
   test("allows distinct clauses that never subsume each other", () => {
     expect(parseProgram("f 1 = 1\nf 2 = 2").definitions).toHaveLength(1)
-    expect(
-      parseProgram("f (Just 1) = 1\nf (Just 2) = 2").definitions,
-    ).toHaveLength(1)
-    const update =
-      "update (Tick dt) m = m\nupdate (Down x y) m = m\nupdate _ m = m"
+    expect(parseProgram("f (Just 1) = 1\nf (Just 2) = 2").definitions).toHaveLength(1)
+    const update = "update (Tick dt) m = m\nupdate (Down x y) m = m\nupdate _ m = m"
     expect(parseProgram(update).definitions).toHaveLength(1)
   })
 
   test("rejects using a value before its definition", () => {
-    expect(() => parseProgram("a = b\nb = 1")).toThrow(
-      '"b" (line 2) is used before it is defined',
-    )
+    expect(() => parseProgram("a = b\nb = 1")).toThrow('"b" (line 2) is used before it is defined')
     expect(() => parseProgram("a = a")).toThrow("is used before it is defined")
   })
 
@@ -536,24 +481,20 @@ double x = x * 2 # doubled
     expect(() => parseProgram("v = circle -5 10 20")).toThrow(
       "Cannot call a number like a function — if you meant a negative argument, wrap it in parentheses like (f (-5))",
     )
-    expect(() => parseProgram('v = "hi" 1')).toThrow(
-      "Cannot call a string like a function",
-    )
+    expect(() => parseProgram('v = "hi" 1')).toThrow("Cannot call a string like a function")
   })
 
   test("rejects calling a list literal like a function", () => {
-    expect(() => parseProgram("v = [1, 2] 3")).toThrow(
-      "Cannot call a list like a function",
-    )
+    expect(() => parseProgram("v = [1, 2] 3")).toThrow("Cannot call a list like a function")
   })
 
   test("rejects a duplicate field in a record or an update", () => {
     expect(() => parseProgram("r = { x = 1, x = 2 }")).toThrow(
       'The field "x" appears twice in this record',
     )
-    expect(() =>
-      parseProgram("r = { x = 1 }\ns = { r with x = 2, x = 3 }"),
-    ).toThrow('The field "x" appears twice in this record')
+    expect(() => parseProgram("r = { x = 1 }\ns = { r with x = 2, x = 3 }")).toThrow(
+      'The field "x" appears twice in this record',
+    )
     expect(parseProgram("r = { x = 1, y = 2 }").definitions).toHaveLength(1)
   })
 
@@ -562,17 +503,15 @@ double x = x * 2 # doubled
       '"f" uses "w" (line 3), which is not yet defined when "v" is computed — move "w" above "v"',
     )
     // 関数を2枚経由しても捕まる
-    expect(() =>
-      parseProgram("v = f 1\nf x = g x\ng x = w + x\nw = 5"),
-    ).toThrow('"f" uses "w" (line 4)')
+    expect(() => parseProgram("v = f 1\nf x = g x\ng x = w + x\nw = 5")).toThrow(
+      '"f" uses "w" (line 4)',
+    )
     // 関数から値の中の自分自身へ戻るサイクルも捕まる
     expect(() => parseProgram("v = f 1\nf x = v")).toThrow(
       '"f" uses "v" (line 1), which is not yet defined when "v" is computed',
     )
     // 先に定義されていれば通る
-    expect(
-      parseProgram("w = 5\nf x = w + x\nv = f 1").definitions,
-    ).toHaveLength(3)
+    expect(parseProgram("w = 5\nf x = w + x\nv = f 1").definitions).toHaveLength(3)
   })
 
   test("rejects assigning to a record field", () => {
@@ -585,19 +524,15 @@ double x = x * 2 # doubled
   })
 
   test("still allows calling names, calls, fields and if results", () => {
-    expect(
-      parseProgram("f x = x\ng h = (if true then f else h) 1").definitions,
-    ).toHaveLength(2)
+    expect(parseProgram("f x = x\ng h = (if true then f else h) 1").definitions).toHaveLength(2)
   })
 
   test("updates a record through a field path", () => {
-    const program = parseProgram(
-      "m = { p = { x = 1 } }\nv = { m.p with x = 2 }",
-    )
+    const program = parseProgram("m = { p = { x = 1 } }\nv = { m.p with x = 2 }")
     expect(program.definitions).toHaveLength(2)
-    expect(() =>
-      parseProgram("m = { p = { x = 1 } }\nv = { m.p x = 2 }"),
-    ).toThrow('Expected "with"')
+    expect(() => parseProgram("m = { p = { x = 1 } }\nv = { m.p x = 2 }")).toThrow(
+      'Expected "with"',
+    )
   })
 
   test("shows the offending line with a caret", () => {

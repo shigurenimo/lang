@@ -38,12 +38,7 @@ export function circle(x: number, y: number, radius: number): DrawCommand {
   })
 }
 
-export function rect(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-): DrawCommand {
+export function rect(x: number, y: number, width: number, height: number): DrawCommand {
   return brandDrawCommand({
     kind: "rect",
     x: numberOf("rect", x),
@@ -53,12 +48,7 @@ export function rect(
   })
 }
 
-export function frame(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-): DrawCommand {
+export function frame(x: number, y: number, width: number, height: number): DrawCommand {
   return brandDrawCommand({
     kind: "frame",
     x: numberOf("frame", x),
@@ -74,9 +64,7 @@ export function sprite(rows: unknown, x: number, y: number): DrawCommand {
   }
   for (const row of rows) {
     if (typeof row !== "string") {
-      throw new Error(
-        `"sprite" expects a list of strings, but got ${show(row)}`,
-      )
+      throw new Error(`"sprite" expects a list of strings, but got ${show(row)}`)
     }
   }
   return brandDrawCommand({
@@ -89,9 +77,7 @@ export function sprite(rows: unknown, x: number, y: number): DrawCommand {
 
 export function text(value: string, x: number, y: number): DrawCommand {
   if (typeof value !== "string") {
-    throw new Error(
-      `"text" expects a string, but got ${show(value)} — convert it with "toText"`,
-    )
+    throw new Error(`"text" expects a string, but got ${show(value)} — convert it with "toText"`)
   }
   return brandDrawCommand({
     kind: "text",
@@ -125,9 +111,7 @@ export function clamp(value: number, low: number, high: number): number {
   const lo = numberOf("clamp", low)
   const hi = numberOf("clamp", high)
   if (lo > hi) {
-    throw new Error(
-      `"clamp" needs low <= high, but got ${show(lo)} and ${show(hi)}`,
-    )
+    throw new Error(`"clamp" needs low <= high, but got ${show(lo)} and ${show(hi)}`)
   }
   return v < lo ? lo : v > hi ? hi : v
 }
@@ -185,9 +169,7 @@ export function random(low: number, high: number): number {
   const lo = numberOf("random", low)
   const hi = numberOf("random", high)
   if (lo > hi) {
-    throw new Error(
-      `"random" needs low <= high, but got ${show(lo)} and ${show(hi)}`,
-    )
+    throw new Error(`"random" needs low <= high, but got ${show(lo)} and ${show(hi)}`)
   }
   return lo + Math.random() * (hi - lo)
 }
@@ -259,10 +241,7 @@ export function fold(
   if (typeof f !== "function") {
     throw new Error(`"fold" expects a function, but got ${show(f)}`)
   }
-  return listOf("fold", list).reduce(
-    (accumulated, item) => f(accumulated, item),
-    start,
-  )
+  return listOf("fold", list).reduce((accumulated, item) => f(accumulated, item), start)
 }
 
 // 構造比較 (==) でリストに値が含まれるか
@@ -320,9 +299,7 @@ function numberOf(name: string, value: unknown): number {
 function sizeOf(name: string, value: unknown): number {
   const size = numberOf(name, value)
   if (size < 0) {
-    throw new Error(
-      `"${name}" expects a size of 0 or more, but got ${show(size)}`,
-    )
+    throw new Error(`"${name}" expects a size of 0 or more, but got ${show(size)}`)
   }
   return size
 }

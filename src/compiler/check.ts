@@ -100,12 +100,7 @@ function valuesReachedBy(
       reached.add(reference)
       continue
     }
-    for (const value of valuesReachedBy(
-      reference,
-      functionDefinitions,
-      valueLines,
-      visiting,
-    )) {
+    for (const value of valuesReachedBy(reference, functionDefinitions, valueLines, visiting)) {
       reached.add(value)
     }
   }
@@ -264,21 +259,15 @@ function checkScreen(name: string, body: Expression, line: number): void {
   }
   const value = literal.value
   if (value !== 64 && value !== 128 && value !== 256) {
-    throw new CompileError(
-      `"screen" must be 64, 128, or 256, but got ${show(value)}`,
-      { line, column: 1 },
-    )
+    throw new CompileError(`"screen" must be 64, 128, or 256, but got ${show(value)}`, {
+      line,
+      column: 1,
+    })
   }
 }
 
-function screenLiteral(
-  body: Expression,
-): { value: number | string | boolean } | null {
-  if (
-    body.kind === "number" ||
-    body.kind === "string" ||
-    body.kind === "boolean"
-  ) {
+function screenLiteral(body: Expression): { value: number | string | boolean } | null {
+  if (body.kind === "number" || body.kind === "string" || body.kind === "boolean") {
     return { value: body.value }
   }
   if (body.kind === "negate" && body.operand.kind === "number") {
@@ -292,11 +281,7 @@ function checkName(name: string, position: Position, context: Context): void {
     throw new CompileError('"_" can only be used as a pattern', position)
   }
 
-  if (
-    builtinNames.has(name) ||
-    isConstructorName(name) ||
-    context.scope.has(name)
-  ) {
+  if (builtinNames.has(name) || isConstructorName(name) || context.scope.has(name)) {
     checkLoadTimeReach(name, position, context)
     return
   }
@@ -309,20 +294,13 @@ function checkName(name: string, position: Position, context: Context): void {
     )
   }
 
-  throw new CompileError(
-    `Unknown name "${name}"${suggest(name, context.scope)}`,
-    position,
-  )
+  throw new CompileError(`Unknown name "${name}"${suggest(name, context.scope)}`, position)
 }
 
 // 値の本体はロード時にその場で評価される。参照している関数が (どれだけ
 // 深く経由しても) まだ定義されていない値に触れるなら、生の ReferenceError
 // が漏れる前にここで止める。呼ばれない枝でも保守的に拒否する
-function checkLoadTimeReach(
-  name: string,
-  position: Position,
-  context: Context,
-): void {
+function checkLoadTimeReach(name: string, position: Position, context: Context): void {
   if (context.valueName === null) {
     return
   }
@@ -380,10 +358,7 @@ function uncallableNoun(kind: Expression["kind"]): string | undefined {
 
 // 値は一度しか計算されないので、その本体で random を呼ぶと1回の出目が
 // 凍結される。直接呼び出しはここで拒否し、ヘルパー経由は実行時ガードが捕まえる
-function checkFrozenRandom(
-  callee: Extract<Expression, { kind: "name" }>,
-  context: Context,
-): void {
+function checkFrozenRandom(callee: Extract<Expression, { kind: "name" }>, context: Context): void {
   if (callee.name !== "random" || context.valueName === null) {
     return
   }
@@ -465,11 +440,7 @@ function distance(a: string, b: string): number {
     const next = [i]
     for (let j = 1; j <= b.length; j += 1) {
       next.push(
-        Math.min(
-          row[j]! + 1,
-          next[j - 1]! + 1,
-          row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
-        ),
+        Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)),
       )
     }
     row = next

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 
 import { builtins, ctor } from "../runtime/builtins"
 import { compile, evaluate, evaluateFactory } from "./compile"
@@ -32,10 +32,7 @@ describe("evaluate", () => {
   test("creates a runnable program", () => {
     const program = evaluate(source) as {
       init: { x: number; y: number }
-      update: (
-        message: unknown,
-        model: { x: number; y: number },
-      ) => { x: number; y: number }
+      update: (message: unknown, model: { x: number; y: number }) => { x: number; y: number }
       view: (model: { x: number; y: number }) => unknown[]
     }
 
@@ -80,11 +77,7 @@ describe("evaluate", () => {
 
   test("pattern-matches Press and Release keyboard messages", () => {
     const program = evaluate(
-      [
-        "update (Press key) m = key",
-        'update (Release _) m = "up"',
-        "update _ m = m",
-      ].join("\n"),
+      ["update (Press key) m = key", 'update (Release _) m = "up"', "update _ m = m"].join("\n"),
     ) as { update: (message: unknown, model: unknown) => unknown }
 
     expect(program.update(ctor("Press", "left"), "none")).toBe("left")
@@ -115,9 +108,7 @@ describe("evaluate", () => {
   })
 
   test("unary minus negates the whole call, not just the callee", () => {
-    const program = evaluate(
-      "absOf n = if n < 0 then -n else n\nflip b = -absOf b",
-    )
+    const program = evaluate("absOf n = if n < 0 then -n else n\nflip b = -absOf b")
     const flip = program.flip as (b: number) => number
     expect(flip(5)).toBe(-5)
     expect(flip(-3)).toBe(-3)
@@ -185,9 +176,7 @@ describe("runtime guards", () => {
     expect(() => evaluate('bad = "a" + 1')).toThrow(
       '"+" expects two numbers or two strings, but got "a" and 1',
     )
-    expect(() => evaluate('bad = -"a"')).toThrow(
-      '"-" expects a number, but got "a"',
-    )
+    expect(() => evaluate('bad = -"a"')).toThrow('"-" expects a number, but got "a"')
     expect(() => evaluate("bad = 1 / 0")).toThrow("Cannot divide 1 by zero")
   })
 
@@ -198,9 +187,7 @@ describe("runtime guards", () => {
       "sq x = x * x\nblow = sq (sq (sq (sq (sq 10000000000))))\nview m = circle blow 10 5",
     )
     const view = program.view as (m: unknown) => unknown
-    expect(() => view({})).toThrow(
-      '"circle" expects a finite number, but got Infinity',
-    )
+    expect(() => view({})).toThrow('"circle" expects a finite number, but got Infinity')
   })
 
   test("rejects colors the canvas would silently ignore", () => {
@@ -234,22 +221,16 @@ describe("runtime guards", () => {
     const getY = program.getY as (m: unknown) => unknown
     const setQ = program.setQ as (m: unknown) => unknown
     expect(getY({ y: 3 })).toBe(3)
-    expect(() => getY({ x: 1 })).toThrow(
-      'The record { x = 1 } has no field "y"',
-    )
+    expect(() => getY({ x: 1 })).toThrow('The record { x = 1 } has no field "y"')
     expect(() => getY(5)).toThrow('Cannot read field "y" of 5')
-    expect(() => setQ({ x: 1 })).toThrow(
-      'The record { x = 1 } has no field "q"',
-    )
+    expect(() => setQ({ x: 1 })).toThrow('The record { x = 1 } has no field "q"')
   })
 
   test("updates a record through a field path", () => {
     const flat = evaluate("m = { p = { x = 1 } }\nv = { m.p with x = 2 }")
     expect(flat.v).toEqual({ x: 2 })
 
-    const nested = evaluate(
-      "m = { p = { x = 1 } }\nv = { m with p = { m.p with x = 2 } }",
-    )
+    const nested = evaluate("m = { p = { x = 1 } }\nv = { m with p = { m.p with x = 2 } }")
     expect(nested.v).toEqual({ p: { x: 2 } })
   })
 
@@ -277,15 +258,9 @@ describe("lists", () => {
     expect(program.bigs).toEqual([2, 3])
     expect(program.count).toBe(2)
 
-    expect(() => evaluate("bad = map 1 [1]")).toThrow(
-      '"map" expects a function, but got 1',
-    )
-    expect(() => evaluate("bad = length 5")).toThrow(
-      '"length" expects a list, but got 5',
-    )
-    expect(() => evaluate("bad = 1 :: 2")).toThrow(
-      '"::" expects a list on the right, but got 2',
-    )
+    expect(() => evaluate("bad = map 1 [1]")).toThrow('"map" expects a function, but got 1')
+    expect(() => evaluate("bad = length 5")).toThrow('"length" expects a list, but got 5')
+    expect(() => evaluate("bad = 1 :: 2")).toThrow('"::" expects a list on the right, but got 2')
     expect(() => evaluate("bad = filter toText [1]")).toThrow(
       '"filter" expects the function to return true or false, but got "1"',
     )
@@ -318,17 +293,11 @@ describe("lists", () => {
 
 describe("toText", () => {
   test("converts values to text and is arity-checked like any builtin", () => {
-    const program = evaluate(
-      'color n = "rgb(" + toText n + ", 80, 120)"\nsame = toText { x = 1 }',
-    )
-    expect((program.color as (n: number) => string)(200)).toBe(
-      "rgb(200, 80, 120)",
-    )
+    const program = evaluate('color n = "rgb(" + toText n + ", 80, 120)"\nsame = toText { x = 1 }')
+    expect((program.color as (n: number) => string)(200)).toBe("rgb(200, 80, 120)")
     expect(program.same).toBe("{ x = 1 }")
 
-    expect(() => evaluate("bad = toText 1 2")).toThrow(
-      '"toText" takes 1 argument, but got 2',
-    )
+    expect(() => evaluate("bad = toText 1 2")).toThrow('"toText" takes 1 argument, but got 2')
     expect(() => evaluate("toText x = x")).toThrow(
       '"toText" is a built-in function and cannot be redefined',
     )
@@ -340,22 +309,15 @@ describe("abs and clamp", () => {
     const program = evaluate("v = clamp (abs (-5)) 0 3")
     expect(program.v).toBe(3)
 
-    expect(() => evaluate('bad = abs "a"')).toThrow(
-      '"abs" expects a number, but got "a"',
-    )
+    expect(() => evaluate('bad = abs "a"')).toThrow('"abs" expects a number, but got "a"')
   })
 })
 
 describe("program shape at runtime", () => {
   test("an update with the wrong arity dies loudly at the first dispatch", () => {
     const program = evaluate('init = 0\nupdate m = m\nview m = clear "#000"')
-    const update = program.update as (
-      message: unknown,
-      model: unknown,
-    ) => unknown
-    expect(() => update(ctor("Tick", 16), 0)).toThrow(
-      '"update" takes 1 argument, but got 2',
-    )
+    const update = program.update as (message: unknown, model: unknown) => unknown
+    expect(() => update(ctor("Tick", 16), 0)).toThrow('"update" takes 1 argument, but got 2')
   })
 })
 
@@ -364,22 +326,16 @@ describe("calling a non-function", () => {
     const throughValue = evaluate("v = 5\ng x = v x") as {
       g: (x: number) => unknown
     }
-    expect(() => throughValue.g(1)).toThrow(
-      'Cannot call "v" like a function — it is 5',
-    )
+    expect(() => throughValue.g(1)).toThrow('Cannot call "v" like a function — it is 5')
 
     const throughField = evaluate("r = { f = 1 }\ng x = r.f x") as {
       g: (x: number) => unknown
     }
-    expect(() => throughField.g(1)).toThrow(
-      'Cannot call "f" like a function — it is 1',
-    )
+    expect(() => throughField.g(1)).toThrow('Cannot call "f" like a function — it is 1')
   })
 
   test("higher-order calls through the guard still work", () => {
-    const program = evaluate(
-      "double n = n * 2\napply f x = f x\nout = apply double 4",
-    )
+    const program = evaluate("double n = n * 2\napply f x = f x\nout = apply double 4")
     expect(program.out).toBe(8)
   })
 })

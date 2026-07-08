@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 
 import { circle, clear, ctor, fill } from "./builtins"
 import { isCtorValue } from "./show"
@@ -10,9 +10,7 @@ describe("start", () => {
     expect(() => start(canvas, { view: () => [] } as never)).toThrow(
       'The program must define "init"',
     )
-    expect(() => start(canvas, { init: 0 } as never)).toThrow(
-      'The program must define "view"',
-    )
+    expect(() => start(canvas, { init: 0 } as never)).toThrow('The program must define "view"')
   })
 
   test("renders initially and updates on dispatch", () => {
@@ -22,8 +20,7 @@ describe("start", () => {
       canvas: { width: 100, height: 100 },
       fillStyle: "",
       beginPath: () => calls.push("beginPath"),
-      arc: (x: number, y: number, radius: number) =>
-        calls.push(`arc:${x},${y},${radius}`),
+      arc: (x: number, y: number, radius: number) => calls.push(`arc:${x},${y},${radius}`),
       fill: () => calls.push("fill"),
       fillRect: (x: number, y: number, width: number, height: number) =>
         calls.push(`fillRect:${x},${y},${width},${height}`),
@@ -50,11 +47,7 @@ describe("start", () => {
           }
           return model
         },
-        view: (model) => [
-          clear("#000"),
-          fill("#fff"),
-          circle(model.x, model.y, 4),
-        ],
+        view: (model) => [clear("#000"), fill("#fff"), circle(model.x, model.y, 4)],
       },
       { animate: false, pointer: true },
     )
@@ -121,12 +114,12 @@ describe("start", () => {
     start(canvas, { init: 0, view: () => [] })
     expect(canvas.width).toBe(256)
 
-    expect(() =>
-      start(canvas, { init: 0, view: () => [], screen: 100 }),
-    ).toThrow('"screen" must be 64, 128, or 256, but got 100')
-    expect(() =>
-      start(canvas, { init: 0, view: () => [], screen: "big" }),
-    ).toThrow('"screen" must be 64, 128, or 256, but got "big"')
+    expect(() => start(canvas, { init: 0, view: () => [], screen: 100 })).toThrow(
+      '"screen" must be 64, 128, or 256, but got 100',
+    )
+    expect(() => start(canvas, { init: 0, view: () => [], screen: "big" })).toThrow(
+      '"screen" must be 64, 128, or 256, but got "big"',
+    )
   })
 
   test("scales pointer coordinates by the CSS display size", () => {
@@ -226,10 +219,7 @@ describe("start", () => {
       const runtime = start(canvas, {
         init: 0,
         update: (message: unknown, model: number) => {
-          if (
-            isCtorValue(message) &&
-            (message.$ === "Press" || message.$ === "Release")
-          ) {
+          if (isCtorValue(message) && (message.$ === "Press" || message.$ === "Release")) {
             messages.push([message.$, message.args[0] as string])
           }
           return model
@@ -321,13 +311,9 @@ describe("start", () => {
       view: () => [],
     })
 
-    expect(() => runtime.dispatch(ctor("Down", 1, 2))).toThrow(
-      'No pattern of "update" matched',
-    )
+    expect(() => runtime.dispatch(ctor("Down", 1, 2))).toThrow('No pattern of "update" matched')
     // 赤いオーバーレイ (全面 fillRect) と、ピクセルフォントの 1px 矩形群
     expect(calls.some((call) => call === "fillRect:0,0,256,256")).toBe(true)
-    expect(
-      calls.filter((call) => call.endsWith(",1,1")).length,
-    ).toBeGreaterThan(50)
+    expect(calls.filter((call) => call.endsWith(",1,1")).length).toBeGreaterThan(50)
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 
 import {
   abs,
@@ -70,24 +70,16 @@ describe("ctor", () => {
 
 describe("draw command validation", () => {
   test("rejects wrong argument types with the offending value", () => {
-    expect(() => circle("a" as never, 10, 5)).toThrow(
-      '"circle" expects a number, but got "a"',
-    )
+    expect(() => circle("a" as never, 10, 5)).toThrow('"circle" expects a number, but got "a"')
     expect(() => clear(5 as never)).toThrow(
       '"clear" expects a color like "#0f172a" or "rgb(...)", but got 5',
     )
   })
 
   test("rejects negative sizes before they reach the canvas", () => {
-    expect(() => circle(10, 10, -3)).toThrow(
-      '"circle" expects a size of 0 or more, but got -3',
-    )
-    expect(() => rect(0, 0, -1, 5)).toThrow(
-      '"rect" expects a size of 0 or more, but got -1',
-    )
-    expect(() => rect(0, 0, 5, -2)).toThrow(
-      '"rect" expects a size of 0 or more, but got -2',
-    )
+    expect(() => circle(10, 10, -3)).toThrow('"circle" expects a size of 0 or more, but got -3')
+    expect(() => rect(0, 0, -1, 5)).toThrow('"rect" expects a size of 0 or more, but got -1')
+    expect(() => rect(0, 0, 5, -2)).toThrow('"rect" expects a size of 0 or more, but got -2')
   })
 
   test("rejects non-finite coordinates and sizes at the builtin boundary", () => {
@@ -97,9 +89,7 @@ describe("draw command validation", () => {
     expect(() => circle(10, 10, Infinity)).toThrow(
       '"circle" expects a finite number, but got Infinity',
     )
-    expect(() => rect(NaN, 0, 5, 5)).toThrow(
-      '"rect" expects a finite number, but got NaN',
-    )
+    expect(() => rect(NaN, 0, 5, 5)).toThrow('"rect" expects a finite number, but got NaN')
   })
 })
 
@@ -137,9 +127,7 @@ describe("textWidth", () => {
   })
 
   test("rejects a non-string with the offending value", () => {
-    expect(() => textWidth(5 as never)).toThrow(
-      '"textWidth" expects a string, but got 5',
-    )
+    expect(() => textWidth(5 as never)).toThrow('"textWidth" expects a string, but got 5')
   })
 })
 
@@ -149,9 +137,7 @@ describe("min / max / round", () => {
     expect(max(3, 7)).toBe(7)
     expect(round(2.5)).toBe(3)
     expect(round(-2.5)).toBe(-2)
-    expect(() => min("a" as never, 1)).toThrow(
-      '"min" expects a number, but got "a"',
-    )
+    expect(() => min("a" as never, 1)).toThrow('"min" expects a number, but got "a"')
     expect(() => round(Number.POSITIVE_INFINITY)).toThrow(
       '"round" expects a finite number, but got Infinity',
     )
@@ -163,24 +149,16 @@ describe("fold", () => {
     const add = (a: unknown, b: unknown) => (a as number) + (b as number)
     expect(fold(add, 0, [1, 2, 3, 4])).toBe(10)
     expect(fold(add, 100, [])).toBe(100)
-    expect(() => fold(5 as never, 0, [])).toThrow(
-      '"fold" expects a function, but got 5',
-    )
-    expect(() => fold(add, 0, 5 as never)).toThrow(
-      '"fold" expects a list, but got 5',
-    )
+    expect(() => fold(5 as never, 0, [])).toThrow('"fold" expects a function, but got 5')
+    expect(() => fold(add, 0, 5 as never)).toThrow('"fold" expects a list, but got 5')
   })
 })
 
 describe("map / filter", () => {
   test("reject a non-function even when the list is empty", () => {
     // ガードが要素ごとの評価に紛れていると、空リストで黙って素通りする
-    expect(() => map(5 as never, [])).toThrow(
-      '"map" expects a function, but got 5',
-    )
-    expect(() => filter(5 as never, [])).toThrow(
-      '"filter" expects a function, but got 5',
-    )
+    expect(() => map(5 as never, [])).toThrow('"map" expects a function, but got 5')
+    expect(() => filter(5 as never, [])).toThrow('"filter" expects a function, but got 5')
     expect(map((x) => (x as number) * 2, [1, 2])).toEqual([2, 4])
     expect(filter((x) => (x as number) > 1, [1, 2])).toEqual([2])
   })
@@ -192,9 +170,7 @@ describe("contains", () => {
     expect(contains({ x: 1 }, [{ x: 2 }, { x: 1 }])).toBe(true)
     expect(contains(ctor("Just", 1), [ctor("Just", 1)])).toBe(true)
     expect(contains(5, [])).toBe(false)
-    expect(() => contains(1, 2 as never)).toThrow(
-      '"contains" expects a list, but got 2',
-    )
+    expect(() => contains(1, 2 as never)).toThrow('"contains" expects a list, but got 2')
   })
 })
 
@@ -231,9 +207,7 @@ describe("abs", () => {
   })
 
   test("rejects a non-number with the offending value", () => {
-    expect(() => abs("a" as never)).toThrow(
-      '"abs" expects a number, but got "a"',
-    )
+    expect(() => abs("a" as never)).toThrow('"abs" expects a number, but got "a"')
   })
 })
 
@@ -245,21 +219,13 @@ describe("clamp", () => {
   })
 
   test("rejects a non-number argument with the offending value", () => {
-    expect(() => clamp("a" as never, 0, 3)).toThrow(
-      '"clamp" expects a number, but got "a"',
-    )
-    expect(() => clamp(1, "b" as never, 3)).toThrow(
-      '"clamp" expects a number, but got "b"',
-    )
-    expect(() => clamp(1, 0, "c" as never)).toThrow(
-      '"clamp" expects a number, but got "c"',
-    )
+    expect(() => clamp("a" as never, 0, 3)).toThrow('"clamp" expects a number, but got "a"')
+    expect(() => clamp(1, "b" as never, 3)).toThrow('"clamp" expects a number, but got "b"')
+    expect(() => clamp(1, 0, "c" as never)).toThrow('"clamp" expects a number, but got "c"')
   })
 
   test("rejects low greater than high", () => {
-    expect(() => clamp(2, 5, 1)).toThrow(
-      '"clamp" needs low <= high, but got 5 and 1',
-    )
+    expect(() => clamp(2, 5, 1)).toThrow('"clamp" needs low <= high, but got 5 and 1')
   })
 })
 
@@ -270,9 +236,7 @@ describe("floor", () => {
   })
 
   test("rejects a non-number", () => {
-    expect(() => floor("a" as never)).toThrow(
-      '"floor" expects a number, but got "a"',
-    )
+    expect(() => floor("a" as never)).toThrow('"floor" expects a number, but got "a"')
   })
 })
 
@@ -284,15 +248,11 @@ describe("mod", () => {
   })
 
   test("rejects a zero divisor", () => {
-    expect(() => mod(5, 0)).toThrow(
-      '"mod" expects a non-zero divisor, but got 0',
-    )
+    expect(() => mod(5, 0)).toThrow('"mod" expects a non-zero divisor, but got 0')
   })
 
   test("rejects a non-number", () => {
-    expect(() => mod("a" as never, 3)).toThrow(
-      '"mod" expects a number, but got "a"',
-    )
+    expect(() => mod("a" as never, 3)).toThrow('"mod" expects a number, but got "a"')
   })
 })
 
@@ -305,12 +265,8 @@ describe("sin and cos", () => {
   })
 
   test("reject non-numbers", () => {
-    expect(() => sin("a" as never)).toThrow(
-      '"sin" expects a number, but got "a"',
-    )
-    expect(() => cos("a" as never)).toThrow(
-      '"cos" expects a number, but got "a"',
-    )
+    expect(() => sin("a" as never)).toThrow('"sin" expects a number, but got "a"')
+    expect(() => cos("a" as never)).toThrow('"cos" expects a number, but got "a"')
   })
 })
 
@@ -325,9 +281,7 @@ describe("sqrt", () => {
   })
 
   test("rejects a non-number", () => {
-    expect(() => sqrt("a" as never)).toThrow(
-      '"sqrt" expects a number, but got "a"',
-    )
+    expect(() => sqrt("a" as never)).toThrow('"sqrt" expects a number, but got "a"')
   })
 })
 
@@ -345,15 +299,11 @@ describe("random", () => {
   })
 
   test("rejects low greater than high", () => {
-    expect(() => random(5, 1)).toThrow(
-      '"random" needs low <= high, but got 5 and 1',
-    )
+    expect(() => random(5, 1)).toThrow('"random" needs low <= high, but got 5 and 1')
   })
 
   test("rejects a non-number", () => {
-    expect(() => random("a" as never, 5)).toThrow(
-      '"random" expects a number, but got "a"',
-    )
+    expect(() => random("a" as never, 5)).toThrow('"random" expects a number, but got "a"')
   })
 })
 
@@ -368,9 +318,7 @@ describe("sprite", () => {
   })
 
   test("rejects rows that are not a list", () => {
-    expect(() => sprite(5 as never, 0, 0)).toThrow(
-      '"sprite" expects a list of strings, but got 5',
-    )
+    expect(() => sprite(5 as never, 0, 0)).toThrow('"sprite" expects a list of strings, but got 5')
   })
 
   test("rejects a non-string row with the offending value", () => {
@@ -380,9 +328,7 @@ describe("sprite", () => {
   })
 
   test("rejects a non-number coordinate", () => {
-    expect(() => sprite(["X"], "a" as never, 0)).toThrow(
-      '"sprite" expects a number, but got "a"',
-    )
+    expect(() => sprite(["X"], "a" as never, 0)).toThrow('"sprite" expects a number, but got "a"')
   })
 })
 
@@ -406,9 +352,7 @@ describe("draw commands", () => {
   })
 
   test("frame rejects a negative size", () => {
-    expect(() => frame(0, 0, -1, 5)).toThrow(
-      '"frame" expects a size of 0 or more, but got -1',
-    )
+    expect(() => frame(0, 0, -1, 5)).toThrow('"frame" expects a size of 0 or more, but got -1')
   })
 
   test("circle", () => {

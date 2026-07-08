@@ -15,8 +15,10 @@ Standing design decisions (recorded in README "What this language deliberately i
 ## Commands
 
 - **Build:** `bun run build` (uses tsdown)
-- **Test:** `bun test`
-- **Single test:** `bun test src/compiler/parse.test.ts`
+- **Test:** `bun run test` (vite-plus / Vitest)
+- **Single test:** `bunx vp test src/compiler/parse.test.ts --run`
+- **Lint:** `bun run lint` (vite-plus / Oxlint)
+- **Format:** `bun run format` (vite-plus / Oxfmt, no-semicolon only — see `vite.config.ts`)
 - **Dev/watch:** `bun run dev`
 
 ## Architecture

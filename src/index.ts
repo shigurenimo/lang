@@ -1,11 +1,6 @@
 export type * from "./compiler/ast"
 export { isConstructorName } from "./compiler/ast"
-export {
-  compile,
-  compileProgram,
-  evaluate,
-  evaluateFactory,
-} from "./compiler/compile"
+export { compile, compileProgram, evaluate, evaluateFactory } from "./compiler/compile"
 export { CompileError } from "./compiler/error"
 export { parseExpression, parsePatterns, parseProgram } from "./compiler/parse"
 export { type Token, tokenize } from "./compiler/tokenize"

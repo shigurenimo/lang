@@ -81,9 +81,7 @@ function renderCommand(context: CanvasContextLike, command: DrawCommand) {
           if (cell === "X") {
             context.fillRect?.(originX + dx, originY + dy, 1, 1)
           } else if (cell !== "." && cell !== " ") {
-            throw new Error(
-              `"sprite" rows may only contain "X", "." or spaces, but got "${cell}"`,
-            )
+            throw new Error(`"sprite" rows may only contain "X", "." or spaces, but got "${cell}"`)
           }
         }
       })

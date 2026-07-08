@@ -1,30 +1,31 @@
 {
   "name": "lang",
-  "type": "module",
   "version": "0.0.0",
   "private": true,
   "description": "A tiny language for interactive canvas graphics — compiles to JavaScript, fails loudly, stays small",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
   },
-  "main": "./dist/index.mjs",
-  "module": "./dist/index.mjs",
-  "types": "./dist/index.d.mts",
-  "files": [
-    "dist"
-  ],
   "scripts": {
-    "test": "bun test",
+    "test": "vp test --run",
     "build": "tsdown",
     "dev": "tsdown --watch",
-    "format": "biome check . --fix --unsafe",
+    "lint": "vp lint",
+    "format": "vp fmt",
     "check": "tsc --noEmit"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.4.6",
     "@types/bun": "^1.3.10",
     "tsdown": "^0.18.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vite-plus": "^0.2.4"
   }
 }

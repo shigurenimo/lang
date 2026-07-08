@@ -65,10 +65,7 @@ export function eq(left: unknown, right: unknown): boolean {
   }
 
   if (Array.isArray(left) && Array.isArray(right)) {
-    return (
-      left.length === right.length &&
-      left.every((item, index) => eq(item, right[index]))
-    )
+    return left.length === right.length && left.every((item, index) => eq(item, right[index]))
   }
 
   if (isCtorValue(left) && isCtorValue(right)) {
@@ -79,9 +76,7 @@ export function eq(left: unknown, right: unknown): boolean {
     const names = Object.keys(left)
     return (
       names.length === Object.keys(right).length &&
-      names.every(
-        (name) => Object.hasOwn(right, name) && eq(left[name], right[name]),
-      )
+      names.every((name) => Object.hasOwn(right, name) && eq(left[name], right[name]))
     )
   }
 
@@ -98,10 +93,7 @@ export function field(target: unknown, name: string): unknown {
   return target[name]
 }
 
-export function update(
-  base: unknown,
-  fields: Record<string, unknown>,
-): Record<string, unknown> {
+export function update(base: unknown, fields: Record<string, unknown>): Record<string, unknown> {
   if (!isRecord(base)) {
     throw new Error(`Cannot update fields of ${show(base)}`)
   }
@@ -115,10 +107,7 @@ export function update(
 
 // 呼び出し先が関数だと静的に分からない呼び出し (値・ローカル・フィールド経由)
 // をここで検査する。素の JS だと "_v is not a function" とマングル名が漏れる
-export function callable(
-  value: unknown,
-  label: string,
-): (...args: unknown[]) => unknown {
+export function callable(value: unknown, label: string): (...args: unknown[]) => unknown {
   if (typeof value === "function") {
     return value as (...args: unknown[]) => unknown
   }
@@ -138,18 +127,11 @@ function num(operator: string, value: unknown): number {
       typeof value === "function"
         ? " — if you meant a negative argument, write the call like f (-1)"
         : ""
-    throw new Error(
-      `"${operator}" expects numbers, but got ${show(value)}${hint}`,
-    )
+    throw new Error(`"${operator}" expects numbers, but got ${show(value)}${hint}`)
   }
   return value
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    !isCtorValue(value)
-  )
+  return typeof value === "object" && value !== null && !Array.isArray(value) && !isCtorValue(value)
 }

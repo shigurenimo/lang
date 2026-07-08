@@ -1,4 +1,6 @@
-import { describe, expect, test } from "bun:test"
+import { readFile } from "node:fs/promises"
+import { fileURLToPath } from "node:url"
+import { describe, expect, test } from "vitest"
 
 import { evaluate } from "./compiler/compile"
 import { down, press, tick } from "./runtime/messages"
@@ -6,12 +8,12 @@ import { flattenCommands } from "./runtime/render"
 import { start } from "./runtime/start"
 import type { CanvasLike, DrawCommand, DrawValue } from "./runtime/types"
 
+const dirname = fileURLToPath(new URL(".", import.meta.url))
+
 // HTML の <script type="text/lang"> か <textarea> から言語ソースだけ取り出す
 async function sampleSource(file: string): Promise<string> {
-  const html = await Bun.file(`${import.meta.dir}/../${file}`).text()
-  const script = html.match(
-    /<script type="text\/lang"[^>]*>([\s\S]*?)<\/script>/,
-  )
+  const html = await readFile(`${dirname}/../${file}`, "utf8")
+  const script = html.match(/<script type="text\/lang"[^>]*>([\s\S]*?)<\/script>/)
   const textarea = html.match(/<textarea[^>]*>([\s\S]*?)<\/textarea>/)
   const source = script?.[1] ?? textarea?.[1]
   if (source === undefined) {

@@ -1,20 +1,7 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 
 import { ctor } from "./builtins"
-import {
-  add,
-  cond,
-  cons,
-  div,
-  eq,
-  field,
-  gt,
-  lt,
-  mul,
-  neg,
-  sub,
-  update,
-} from "./ops"
+import { add, cond, cons, div, eq, field, gt, lt, mul, neg, sub, update } from "./ops"
 
 describe("arithmetic guards", () => {
   test("compute on numbers", () => {
@@ -28,18 +15,14 @@ describe("arithmetic guards", () => {
   })
 
   test("reject non-numbers with the offending value", () => {
-    expect(() => sub(1, ctor("Tick", 16))).toThrow(
-      '"-" expects numbers, but got (Tick 16)',
-    )
+    expect(() => sub(1, ctor("Tick", 16))).toThrow('"-" expects numbers, but got (Tick 16)')
     expect(() => lt(true, 1)).toThrow('"<" expects numbers, but got true')
     expect(() => neg("a")).toThrow('"-" expects a number, but got "a"')
   })
 
   test("+ also concatenates strings, but only same-typed operands", () => {
     expect(add("a", "b")).toBe("ab")
-    expect(() => add("a", 1)).toThrow(
-      '"+" expects two numbers or two strings, but got "a" and 1',
-    )
+    expect(() => add("a", 1)).toThrow('"+" expects two numbers or two strings, but got "a" and 1')
   })
 
   test("hints at parentheses when an operator receives a function", () => {
@@ -61,9 +44,7 @@ describe("cons", () => {
   test("prepends to a list and rejects non-lists", () => {
     expect(cons(1, [2, 3])).toEqual([1, 2, 3])
     expect(cons("a", [])).toEqual(["a"])
-    expect(() => cons(1, 2)).toThrow(
-      '"::" expects a list on the right, but got 2',
-    )
+    expect(() => cons(1, 2)).toThrow('"::" expects a list on the right, but got 2')
   })
 })
 
@@ -72,9 +53,7 @@ describe("cond", () => {
     expect(cond(true)).toBe(true)
     expect(cond(false)).toBe(false)
     expect(() => cond(1)).toThrow('"if" expects true or false, but got 1')
-    expect(() => cond("yes")).toThrow(
-      '"if" expects true or false, but got "yes"',
-    )
+    expect(() => cond("yes")).toThrow('"if" expects true or false, but got "yes"')
   })
 })
 
@@ -102,22 +81,16 @@ describe("eq", () => {
 describe("field", () => {
   test("reads existing fields and rejects everything else", () => {
     expect(field({ x: 1 }, "x")).toBe(1)
-    expect(() => field({ x: 1 }, "y")).toThrow(
-      'The record { x = 1 } has no field "y"',
-    )
+    expect(() => field({ x: 1 }, "y")).toThrow('The record { x = 1 } has no field "y"')
     expect(() => field(5, "x")).toThrow('Cannot read field "x" of 5')
-    expect(() => field(ctor("Tick", 1), "x")).toThrow(
-      'Cannot read field "x" of (Tick 1)',
-    )
+    expect(() => field(ctor("Tick", 1), "x")).toThrow('Cannot read field "x" of (Tick 1)')
   })
 })
 
 describe("update", () => {
   test("replaces existing fields and rejects new or invalid ones", () => {
     expect(update({ x: 1, y: 2 }, { x: 9 })).toEqual({ x: 9, y: 2 })
-    expect(() => update({ x: 1 }, { q: 1 })).toThrow(
-      'The record { x = 1 } has no field "q"',
-    )
+    expect(() => update({ x: 1 }, { q: 1 })).toThrow('The record { x = 1 } has no field "q"')
     expect(() => update(5, { x: 1 })).toThrow("Cannot update fields of 5")
   })
 })

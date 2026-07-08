@@ -1,22 +1,9 @@
 import { builtinNames } from "../runtime/builtins"
-import type {
-  Definition,
-  Expression,
-  LocalBinding,
-  Pattern,
-  Program,
-  RecordField,
-} from "./ast"
+import type { Definition, Expression, LocalBinding, Pattern, Program, RecordField } from "./ast"
 import { isConstructorName } from "./ast"
 import { checkProgram } from "./check"
 import { CompileError, explain } from "./error"
-import {
-  describeToken,
-  type Keyword,
-  type SymbolToken,
-  type Token,
-  tokenize,
-} from "./tokenize"
+import { describeToken, type Keyword, type SymbolToken, type Token, tokenize } from "./tokenize"
 
 // --- Token state ---
 
@@ -46,10 +33,7 @@ function isAtEnd(state: State) {
 function fail(state: State, expected: string): never {
   const token = peek(state)
   if (token !== undefined) {
-    throw new CompileError(
-      `${expected} but found ${describeToken(token)}`,
-      token,
-    )
+    throw new CompileError(`${expected} but found ${describeToken(token)}`, token)
   }
   const last = state.tokens[state.tokens.length - 1]
   throw new CompileError(
@@ -92,10 +76,7 @@ function expectKeyword(state: State, value: Keyword) {
   }
 }
 
-function expectIdentifier(
-  state: State,
-  what: string,
-): Token & { type: "identifier" } {
+function expectIdentifier(state: State, what: string): Token & { type: "identifier" } {
   const token = peek(state)
   if (token?.type !== "identifier") {
     fail(state, `Expected ${what}`)
@@ -235,10 +216,7 @@ function parsePrimary(state: State): Expression {
     return { kind: "string", value: token.value }
   }
 
-  if (
-    token.type === "keyword" &&
-    (token.value === "true" || token.value === "false")
-  ) {
+  if (token.type === "keyword" && (token.value === "true" || token.value === "false")) {
     return { kind: "boolean", value: token.value === "true" }
   }
 
@@ -337,10 +315,7 @@ function parseRecordField(state: State, seen: Set<string>): RecordField {
   // 同じフィールドを2度書くと JS のオブジェクトリテラルでは黙って後勝ち
   // になる。タイポの取り違えを黙って通さないよう、ここで止める
   if (seen.has(token.value)) {
-    throw new CompileError(
-      `The field "${token.value}" appears twice in this record`,
-      token,
-    )
+    throw new CompileError(`The field "${token.value}" appears twice in this record`, token)
   }
   seen.add(token.value)
   expectSymbol(state, "=")
@@ -352,11 +327,7 @@ function startsExpression(token: Token | undefined) {
     return false
   }
 
-  if (
-    token.type === "identifier" ||
-    token.type === "number" ||
-    token.type === "string"
-  ) {
+  if (token.type === "identifier" || token.type === "number" || token.type === "string") {
     return true
   }
 
@@ -365,8 +336,7 @@ function startsExpression(token: Token | undefined) {
   }
 
   return (
-    token.type === "symbol" &&
-    (token.value === "(" || token.value === "{" || token.value === "[")
+    token.type === "symbol" && (token.value === "(" || token.value === "{" || token.value === "[")
   )
 }
 
@@ -431,10 +401,7 @@ function parsePattern(state: State, bound: Set<string>): Pattern {
     }
 
     if (bound.has(token.value)) {
-      throw new CompileError(
-        `"${token.value}" is already bound in this pattern`,
-        token,
-      )
+      throw new CompileError(`"${token.value}" is already bound in this pattern`, token)
     }
     bound.add(token.value)
     return { kind: "name", name: token.value }
@@ -460,10 +427,7 @@ function parsePattern(state: State, bound: Set<string>): Pattern {
     return { kind: "string", value: token.value }
   }
 
-  if (
-    token.type === "keyword" &&
-    (token.value === "true" || token.value === "false")
-  ) {
+  if (token.type === "keyword" && (token.value === "true" || token.value === "false")) {
     advance(state)
     return { kind: "boolean", value: token.value === "true" }
   }
@@ -497,11 +461,7 @@ function parseParenPattern(state: State, bound: Set<string>): Pattern {
   expectSymbol(state, "(")
   const first = parseConsOperand(state, bound)
 
-  if (
-    first.kind === "name" &&
-    !checkSymbol(state, "::") &&
-    !checkSymbol(state, ")")
-  ) {
+  if (first.kind === "name" && !checkSymbol(state, "::") && !checkSymbol(state, ")")) {
     // "(tick x)" — 小文字の名前をコンストラクタのように使っている
     throw new CompileError(
       `Constructor names start with an uppercase letter, but got "${first.name}"`,
@@ -520,11 +480,7 @@ function parseParenPattern(state: State, bound: Set<string>): Pattern {
 }
 
 // "::" の右側 (右結合なので再帰)
-function withConsTail(
-  state: State,
-  bound: Set<string>,
-  head: Pattern,
-): Pattern {
+function withConsTail(state: State, bound: Set<string>, head: Pattern): Pattern {
   const tail = parseConsOperand(state, bound)
   if (matchSymbol(state, "::")) {
     return { kind: "cons", head, tail: withConsTail(state, bound, tail) }
@@ -614,9 +570,7 @@ function parseRows(rows: Row[]): Program {
       )
     }
 
-    const equals = row.tokens.findIndex(
-      (token) => token.type === "symbol" && token.value === "=",
-    )
+    const equals = row.tokens.findIndex((token) => token.type === "symbol" && token.value === "=")
     if (equals === -1) {
       const last = row.tokens[row.tokens.length - 1]!
       throw new CompileError('Expected "=" in this definition', {
@@ -628,14 +582,9 @@ function parseRows(rows: Row[]): Program {
       throw new CompileError('Expected a definition name before "="', first)
     }
 
-    const { name, patterns } = parseDefinitionHead(
-      makeState(row.tokens.slice(0, equals)),
-    )
+    const { name, patterns } = parseDefinitionHead(makeState(row.tokens.slice(0, equals)))
     if (builtinNames.has(name)) {
-      throw new CompileError(
-        `"${name}" is a built-in function and cannot be redefined`,
-        first,
-      )
+      throw new CompileError(`"${name}" is a built-in function and cannot be redefined`, first)
     }
 
     const bodyTokens = row.tokens.slice(equals + 1)
@@ -716,13 +665,9 @@ function parseBlock(rows: Row[], startIndex: number, name: string) {
     })
   }
 
-  const result =
-    items.length === 1 ? items[0]! : { kind: "sequence" as const, items }
+  const result = items.length === 1 ? items[0]! : { kind: "sequence" as const, items }
   return {
-    body:
-      bindings.length === 0
-        ? result
-        : { kind: "block" as const, bindings, result },
+    body: bindings.length === 0 ? result : { kind: "block" as const, bindings, result },
     nextIndex: index,
   }
 }
@@ -760,10 +705,7 @@ function parseLocalBinding(row: Row): LocalBinding | null {
     )
   }
   if (builtinNames.has(first.value)) {
-    throw new CompileError(
-      `"${first.value}" is a built-in function and cannot be redefined`,
-      first,
-    )
+    throw new CompileError(`"${first.value}" is a built-in function and cannot be redefined`, first)
   }
 
   const rest = row.tokens.slice(2)
@@ -837,10 +779,10 @@ function mergeClauses(definitions: Definition[]): Program {
       continue
     }
 
-    throw new CompileError(
-      `"${definition.name}" is already defined on line ${existing.line}`,
-      { line: definition.line, column: 1 },
-    )
+    throw new CompileError(`"${definition.name}" is already defined on line ${existing.line}`, {
+      line: definition.line,
+      column: 1,
+    })
   }
 
   return { definitions: merged }
@@ -868,15 +810,7 @@ function subsumesPattern(a: Pattern, b: Pattern): boolean {
     )
   }
   if (a.kind === "list") {
-    return (
-      b.kind === "list" &&
-      b.items.length === a.items.length &&
-      subsumes(a.items, b.items)
-    )
+    return b.kind === "list" && b.items.length === a.items.length && subsumes(a.items, b.items)
   }
-  return (
-    b.kind === "cons" &&
-    subsumesPattern(a.head, b.head) &&
-    subsumesPattern(a.tail, b.tail)
-  )
+  return b.kind === "cons" && subsumesPattern(a.head, b.head) && subsumesPattern(a.tail, b.tail)
 }

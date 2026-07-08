@@ -6,9 +6,7 @@ export class CompileError extends Error {
   explained = false
 
   constructor(message: string, position?: Position) {
-    super(
-      position === undefined ? message : `Line ${position.line}: ${message}`,
-    )
+    super(position === undefined ? message : `Line ${position.line}: ${message}`)
     this.name = "CompileError"
     this.line = position?.line
     this.column = position?.column
@@ -16,11 +14,7 @@ export class CompileError extends Error {
 }
 
 export function explain(error: unknown, source: string): unknown {
-  if (
-    !(error instanceof CompileError) ||
-    error.line === undefined ||
-    error.explained
-  ) {
+  if (!(error instanceof CompileError) || error.line === undefined || error.explained) {
     return error
   }
 
@@ -32,9 +26,7 @@ export function explain(error: unknown, source: string): unknown {
 
   const label = `  ${error.line} | `
   const caret =
-    error.column === undefined
-      ? ""
-      : `\n${" ".repeat(label.length + error.column - 1)}^`
+    error.column === undefined ? "" : `\n${" ".repeat(label.length + error.column - 1)}^`
   error.message += `\n\n${label}${text}${caret}`
   return error
 }
