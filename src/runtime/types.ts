@@ -15,6 +15,22 @@ export type DrawCommand =
 
 export type DrawValue = DrawCommand | DrawValue[]
 
+// レコードは "kind" というフィールドを普通に持てるので、形を見るだけでは
+// ユーザーのレコードと描画コマンドを区別できない。ビルトインが作った
+// コマンドだけをここに登録し、render は登録済みのものしか受け取らない
+const drawCommandBrand = new WeakSet<object>()
+
+export function brandDrawCommand(command: DrawCommand): DrawCommand {
+  drawCommandBrand.add(command)
+  return command
+}
+
+export function isDrawCommand(value: unknown): value is DrawCommand {
+  return (
+    typeof value === "object" && value !== null && drawCommandBrand.has(value)
+  )
+}
+
 export type RuntimeProgram<Model = unknown> = {
   init: Model
   update?: (message: unknown, model: Model) => Model

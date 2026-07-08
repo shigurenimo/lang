@@ -299,10 +299,12 @@ function parseRecord(state: State): Expression {
     base = { kind: "field", target: base, name: expectFieldName(state) }
   }
 
+  const seen = new Set<string>()
+
   if (matchKeyword(state, "with")) {
-    const fields = [parseRecordField(state)]
+    const fields = [parseRecordField(state, seen)]
     while (matchSymbol(state, ",")) {
-      fields.push(parseRecordField(state))
+      fields.push(parseRecordField(state, seen))
     }
     expectSymbol(state, "}")
     return { kind: "update", base, fields }
@@ -316,20 +318,33 @@ function parseRecord(state: State): Expression {
     throw new CompileError('"__proto__" cannot be used as a field name', first)
   }
 
+  seen.add(first.value)
   expectSymbol(state, "=")
   const fields: RecordField[] = [{ name: first.value, value: parseIf(state) }]
   while (matchSymbol(state, ",")) {
-    fields.push(parseRecordField(state))
+    fields.push(parseRecordField(state, seen))
   }
 
   expectSymbol(state, "}")
   return { kind: "record", fields }
 }
 
-function parseRecordField(state: State): RecordField {
-  const name = expectFieldName(state)
+function parseRecordField(state: State, seen: Set<string>): RecordField {
+  const token = expectIdentifier(state, "a field name")
+  if (token.value === "__proto__") {
+    throw new CompileError('"__proto__" cannot be used as a field name', token)
+  }
+  // 同じフィールドを2度書くと JS のオブジェクトリテラルでは黙って後勝ち
+  // になる。タイポの取り違えを黙って通さないよう、ここで止める
+  if (seen.has(token.value)) {
+    throw new CompileError(
+      `The field "${token.value}" appears twice in this record`,
+      token,
+    )
+  }
+  seen.add(token.value)
   expectSymbol(state, "=")
-  return { name, value: parseIf(state) }
+  return { name: token.value, value: parseIf(state) }
 }
 
 function startsExpression(token: Token | undefined) {
@@ -378,6 +393,9 @@ function parseDefinitionHead(state: State) {
       `Definition names must start with a lowercase letter, but got "${name.value}"`,
       name,
     )
+  }
+  if (checkSymbol(state, ".")) {
+    throw new CompileError(fieldAssignmentMessage(name.value), name)
   }
 
   const bound = new Set<string>()
@@ -653,8 +671,11 @@ function parseBlock(rows: Row[], startIndex: number, name: string) {
   let index = startIndex
   let blockIndent = 0
 
-  while (index < rows.length && rows[index]!.indent > 0) {
+  while (index < rows.length) {
     const row = rows[index]!
+    if (row.indent === 0) {
+      break
+    }
     if (blockIndent === 0) {
       blockIndent = row.indent
     }
@@ -719,6 +740,10 @@ function parseLocalBinding(row: Row): LocalBinding | null {
   }
 
   if (equals !== 1) {
+    const second = row.tokens[1]
+    if (second?.type === "symbol" && second.value === ".") {
+      throw new CompileError(fieldAssignmentMessage(first.value), first)
+    }
     throw new CompileError(
       `Local functions are not supported — define "${first.value}" at the top level`,
       first,
@@ -758,6 +783,12 @@ function parseLocalBinding(row: Row): LocalBinding | null {
   }
 }
 
+// "m.x = 1" のようなフィールドへの代入に共通のメッセージ。シャドーイングは
+// 禁止なので、同じ名前ではなく新しい名前への束縛を提案する
+function fieldAssignmentMessage(name: string): string {
+  return `Records are immutable — a field cannot be assigned. Bind a new name instead, like "next = { ${name} with ... }"`
+}
+
 // レコードの中の "=" を除いた、ブロック行としての "=" の位置
 function topLevelEqualsIndex(tokens: Token[]): number {
   let depth = 0
@@ -785,7 +816,7 @@ function mergeClauses(definitions: Definition[]): Program {
     }
 
     if (existing.kind === "function" && definition.kind === "function") {
-      const arity = existing.clauses[0]!.patterns.length
+      const arity = existing.clauses[0]?.patterns.length
       const clause = definition.clauses[0]!
       if (clause.patterns.length !== arity) {
         throw new CompileError(

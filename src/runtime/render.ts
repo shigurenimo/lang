@@ -4,6 +4,7 @@ import {
   type CanvasContextLike,
   type DrawCommand,
   type DrawValue,
+  isDrawCommand,
   SCREEN_SIZE,
 } from "./types"
 
@@ -13,26 +14,15 @@ export function renderCommands(context: CanvasContextLike, value: DrawValue) {
   }
 }
 
-const commandKinds = new Set<DrawCommand["kind"]>([
-  "clear",
-  "fill",
-  "circle",
-  "rect",
-  "frame",
-  "sprite",
-  "text",
-])
-
 export function flattenCommands(value: DrawValue): DrawCommand[] {
   if (Array.isArray(value)) {
     return value.flatMap(flattenCommands)
   }
 
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !commandKinds.has(value.kind)
-  ) {
+  // isDrawCommand はビルトインが焼き印したコマンドしか通さない。kind
+  // フィールドを持つだけのレコードが colorOf/numberOf の検証を素通りして
+  // canvas に届く抜け道をここで塞ぐ
+  if (!isDrawCommand(value)) {
     throw new Error(`"view" must return draw commands, but got ${show(value)}`)
   }
 

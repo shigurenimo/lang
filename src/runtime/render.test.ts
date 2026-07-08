@@ -10,6 +10,16 @@ describe("renderCommands", () => {
     )
   })
 
+  test("rejects a record that merely looks like a draw command", () => {
+    // "kind" は普通のフィールド名なので、形だけならレコードで偽造できて
+    // しまう。ビルトインの焼き印がないものは検証済みとは見なさない
+    expect(() =>
+      renderCommands({}, [{ kind: "clear", color: "red" } as never]),
+    ).toThrow(
+      '"view" must return draw commands, but got { kind = "clear", color = "red" }',
+    )
+  })
+
   test("renders nested command arrays with scanline circles", () => {
     const calls: string[] = []
     const context = {

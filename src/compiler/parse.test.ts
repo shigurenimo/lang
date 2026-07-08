@@ -289,7 +289,7 @@ view m =
 
     const view = program.definitions[2]!
     if (view.kind === "function") {
-      expect(view.clauses[0]!.body).toMatchObject({
+      expect(view.clauses[0]?.body).toMatchObject({
         kind: "sequence",
         items: [
           { kind: "call", callee: { name: "clear" } },
@@ -328,7 +328,7 @@ double x = x * 2 # doubled
     const program = parseProgram("f x =\n  a = x + 1\n  b = a * 2\n  a + b")
     const f = program.definitions[0]!
     if (f.kind === "function") {
-      expect(f.clauses[0]!.body).toMatchObject({
+      expect(f.clauses[0]?.body).toMatchObject({
         kind: "block",
         bindings: [
           { name: "a", value: { kind: "binary", operator: "+" } },
@@ -344,7 +344,7 @@ double x = x * 2 # doubled
       'view m =\n  shade = "rgb(0, " + toText m + ", 0)"\n  clear "#111"\n  fill shade'
     const view = parseProgram(source).definitions[0]!
     if (view.kind === "function") {
-      expect(view.clauses[0]!.body).toMatchObject({
+      expect(view.clauses[0]?.body).toMatchObject({
         kind: "block",
         bindings: [{ name: "shade" }],
         result: { kind: "sequence" },
@@ -538,6 +538,49 @@ double x = x * 2 # doubled
     )
     expect(() => parseProgram('v = "hi" 1')).toThrow(
       "Cannot call a string like a function",
+    )
+  })
+
+  test("rejects calling a list literal like a function", () => {
+    expect(() => parseProgram("v = [1, 2] 3")).toThrow(
+      "Cannot call a list like a function",
+    )
+  })
+
+  test("rejects a duplicate field in a record or an update", () => {
+    expect(() => parseProgram("r = { x = 1, x = 2 }")).toThrow(
+      'The field "x" appears twice in this record',
+    )
+    expect(() =>
+      parseProgram("r = { x = 1 }\ns = { r with x = 2, x = 3 }"),
+    ).toThrow('The field "x" appears twice in this record')
+    expect(parseProgram("r = { x = 1, y = 2 }").definitions).toHaveLength(1)
+  })
+
+  test("rejects a value that reaches a later value through a function", () => {
+    expect(() => parseProgram("v = f 1\nf x = w + x\nw = 5")).toThrow(
+      '"f" uses "w" (line 3), which is not yet defined when "v" is computed — move "w" above "v"',
+    )
+    // 関数を2枚経由しても捕まる
+    expect(() =>
+      parseProgram("v = f 1\nf x = g x\ng x = w + x\nw = 5"),
+    ).toThrow('"f" uses "w" (line 4)')
+    // 関数から値の中の自分自身へ戻るサイクルも捕まる
+    expect(() => parseProgram("v = f 1\nf x = v")).toThrow(
+      '"f" uses "v" (line 1), which is not yet defined when "v" is computed',
+    )
+    // 先に定義されていれば通る
+    expect(
+      parseProgram("w = 5\nf x = w + x\nv = f 1").definitions,
+    ).toHaveLength(3)
+  })
+
+  test("rejects assigning to a record field", () => {
+    expect(() => parseProgram("m.x = 1")).toThrow(
+      'Records are immutable — a field cannot be assigned. Bind a new name instead, like "next = { m with ... }"',
+    )
+    expect(() => parseProgram("f m =\n  m.x = 1\n  m")).toThrow(
+      "Records are immutable — a field cannot be assigned",
     )
   })
 

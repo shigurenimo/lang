@@ -1,7 +1,7 @@
 import { CHAR_W } from "./font"
 import * as ops from "./ops"
 import { show } from "./show"
-import type { DrawCommand, TaggedValue } from "./types"
+import { brandDrawCommand, type DrawCommand, type TaggedValue } from "./types"
 
 export { show } from "./show"
 
@@ -22,20 +22,20 @@ export function isCtor(value: unknown, name: string, arity: number): boolean {
 }
 
 export function clear(color: string): DrawCommand {
-  return { kind: "clear", color: colorOf("clear", color) }
+  return brandDrawCommand({ kind: "clear", color: colorOf("clear", color) })
 }
 
 export function fill(color: string): DrawCommand {
-  return { kind: "fill", color: colorOf("fill", color) }
+  return brandDrawCommand({ kind: "fill", color: colorOf("fill", color) })
 }
 
 export function circle(x: number, y: number, radius: number): DrawCommand {
-  return {
+  return brandDrawCommand({
     kind: "circle",
     x: numberOf("circle", x),
     y: numberOf("circle", y),
     radius: sizeOf("circle", radius),
-  }
+  })
 }
 
 export function rect(
@@ -44,13 +44,13 @@ export function rect(
   width: number,
   height: number,
 ): DrawCommand {
-  return {
+  return brandDrawCommand({
     kind: "rect",
     x: numberOf("rect", x),
     y: numberOf("rect", y),
     width: sizeOf("rect", width),
     height: sizeOf("rect", height),
-  }
+  })
 }
 
 export function frame(
@@ -59,13 +59,13 @@ export function frame(
   width: number,
   height: number,
 ): DrawCommand {
-  return {
+  return brandDrawCommand({
     kind: "frame",
     x: numberOf("frame", x),
     y: numberOf("frame", y),
     width: sizeOf("frame", width),
     height: sizeOf("frame", height),
-  }
+  })
 }
 
 export function sprite(rows: unknown, x: number, y: number): DrawCommand {
@@ -79,12 +79,12 @@ export function sprite(rows: unknown, x: number, y: number): DrawCommand {
       )
     }
   }
-  return {
+  return brandDrawCommand({
     kind: "sprite",
     rows: rows as string[],
     x: numberOf("sprite", x),
     y: numberOf("sprite", y),
-  }
+  })
 }
 
 export function text(value: string, x: number, y: number): DrawCommand {
@@ -93,12 +93,12 @@ export function text(value: string, x: number, y: number): DrawCommand {
       `"text" expects a string, but got ${show(value)} — convert it with "toText"`,
     )
   }
-  return {
+  return brandDrawCommand({
     kind: "text",
     value,
     x: numberOf("text", x),
     y: numberOf("text", y),
-  }
+  })
 }
 
 export function toText(value: unknown): string {
@@ -193,12 +193,14 @@ export function random(low: number, high: number): number {
 }
 
 export function map(f: (x: unknown) => unknown, list: unknown[]): unknown[] {
-  return listOf("map", list).map((item) => functionOf("map", f)(item))
+  const fn = functionOf("map", f)
+  return listOf("map", list).map((item) => fn(item))
 }
 
 export function filter(f: (x: unknown) => unknown, list: unknown[]): unknown[] {
+  const fn = functionOf("filter", f)
   return listOf("filter", list).filter((item) => {
-    const keep = functionOf("filter", f)(item)
+    const keep = fn(item)
     if (typeof keep !== "boolean") {
       throw new Error(
         `"filter" expects the function to return true or false, but got ${show(keep)}`,

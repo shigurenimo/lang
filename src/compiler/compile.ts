@@ -192,7 +192,22 @@ function compileCall(expression: Extract<Expression, { kind: "call" }>) {
     return `runtime.ctor(${JSON.stringify(callee.name)}${rest})`
   }
 
-  return `${compileExpression(callee)}(${args.map(compileExpression).join(", ")})`
+  const compiledArgs = args.map(compileExpression).join(", ")
+
+  if (callee.kind === "name" && builtinNames.has(callee.name)) {
+    return `runtime.${callee.name}(${compiledArgs})`
+  }
+
+  // 呼び出し先が本当に関数かは実行時にしか分からない (値やフィールドに
+  // 数が入っているかもしれない)。callable が読めるメッセージで止める
+  return `runtime.callable(${compileExpression(callee)}, ${JSON.stringify(calleeLabel(callee))})(${compiledArgs})`
+}
+
+function calleeLabel(callee: Expression): string {
+  if (callee.kind === "name" || callee.kind === "field") {
+    return `"${callee.name}"`
+  }
+  return "this expression"
 }
 
 export type PatternCompilation = {

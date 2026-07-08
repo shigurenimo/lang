@@ -113,6 +113,18 @@ export function update(
   return { ...base, ...fields }
 }
 
+// 呼び出し先が関数だと静的に分からない呼び出し (値・ローカル・フィールド経由)
+// をここで検査する。素の JS だと "_v is not a function" とマングル名が漏れる
+export function callable(
+  value: unknown,
+  label: string,
+): (...args: unknown[]) => unknown {
+  if (typeof value === "function") {
+    return value as (...args: unknown[]) => unknown
+  }
+  throw new Error(`Cannot call ${label} like a function — it is ${show(value)}`)
+}
+
 export function cons(head: unknown, tail: unknown): unknown[] {
   if (!Array.isArray(tail)) {
     throw new Error(`"::" expects a list on the right, but got ${show(tail)}`)

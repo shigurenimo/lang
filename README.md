@@ -152,6 +152,13 @@ Mistakes that JavaScript would let through are errors here:
 | `sqrt (-1)` | `"sqrt" expects 0 or more, but got -1` |
 | `random 5 1` | `"random" needs low <= high, but got 5 and 1` |
 | `sprite ["Xo"] 0 0` | `"sprite" rows may only contain "X", "." or spaces, but got "o"` |
+| `{ x = 1, x = 2 }` | `The field "x" appears twice in this record` |
+| `[1, 2] 3` | `Cannot call a list like a function` |
+| `v = 5` then `g x = v x` | `Cannot call "v" like a function — it is 5` (at the call) |
+| `m.x = 1` | `Records are immutable — a field cannot be assigned. Bind a new name instead, like "next = { m with ... }"` |
+| `map 5 []` | `"map" expects a function, but got 5` |
+| `view` returns `{ kind = "clear" }` | `"view" must return draw commands, but got { kind = "clear" }` — only commands built by `clear`/`circle`/… count, a record that merely looks like one is refused |
+| `v = f 1` before `w = 5`, where `f` uses `w` | `"f" uses "w" (line 3), which is not yet defined when "v" is computed — move "w" above "v"` |
 
 `==` compares records and constructor values structurally:
 `{ x = 1 } == { x = 1 }` is `true`.

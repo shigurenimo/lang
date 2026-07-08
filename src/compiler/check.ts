@@ -1,6 +1,6 @@
 import { builtinNames, builtins } from "../runtime/builtins"
 import { show } from "../runtime/show"
-import type { Expression, Pattern, Program } from "./ast"
+import type { Expression, FunctionDefinition, Pattern, Program } from "./ast"
 import { isConstructorName } from "./ast"
 import { CompileError, type Position } from "./error"
 
@@ -11,20 +11,29 @@ type Context = {
   arities: Map<string, number>
   // 値定義 (引数なし = 一度だけ評価される) の本体を検査中ならその名前
   valueName: string | null
+  // 検査中の値定義より前に定義済みの値。valueName が null の間は使われない
+  defined: Set<string>
+  // 関数が (他の関数を経由して) 参照するトップレベル値の集合
+  reachedValues: (name: string) => Set<string>
 }
 
 export function checkProgram(program: Program): void {
   const functions = new Set<string>()
+  const functionDefinitions = new Map<string, FunctionDefinition>()
   const valueLines = new Map<string, number>()
   const arities = new Map<string, number>()
   for (const definition of program.definitions) {
     if (definition.kind === "function") {
       functions.add(definition.name)
+      functionDefinitions.set(definition.name, definition)
       arities.set(definition.name, definition.clauses[0]?.patterns.length ?? 0)
     } else {
       valueLines.set(definition.name, definition.line)
     }
   }
+
+  const reachedValues = (name: string) =>
+    valuesReachedBy(name, functionDefinitions, valueLines, new Set())
 
   const defined = new Set<string>()
   for (const definition of program.definitions) {
@@ -36,6 +45,8 @@ export function checkProgram(program: Program): void {
         valueLines,
         arities,
         valueName: definition.name,
+        defined,
+        reachedValues,
       })
       defined.add(definition.name)
       continue
@@ -52,7 +63,118 @@ export function checkProgram(program: Program): void {
         valueLines,
         arities,
         valueName: null,
+        defined,
+        reachedValues,
       })
+    }
+  }
+}
+
+// 関数 name の本体から (他の関数を辿って) 届くトップレベル値の集合。
+// 値の本体が関数を参照したとき、その関数がまだ定義されていない値に触れる
+// なら、ロード時に生の ReferenceError になる前に静的に止めるために使う
+function valuesReachedBy(
+  name: string,
+  functionDefinitions: Map<string, FunctionDefinition>,
+  valueLines: Map<string, number>,
+  visiting: Set<string>,
+): Set<string> {
+  const reached = new Set<string>()
+  const definition = functionDefinitions.get(name)
+  if (definition === undefined || visiting.has(name)) {
+    return reached
+  }
+  visiting.add(name)
+
+  const referenced = new Set<string>()
+  for (const clause of definition.clauses) {
+    const locals = new Set<string>()
+    for (const pattern of clause.patterns) {
+      collectBindings(pattern, locals)
+    }
+    collectNameReferences(clause.body, locals, referenced)
+  }
+
+  for (const reference of referenced) {
+    if (valueLines.has(reference)) {
+      reached.add(reference)
+      continue
+    }
+    for (const value of valuesReachedBy(
+      reference,
+      functionDefinitions,
+      valueLines,
+      visiting,
+    )) {
+      reached.add(value)
+    }
+  }
+
+  return reached
+}
+
+// 式の中で参照される名前を集める (ローカル束縛は除く)
+function collectNameReferences(
+  expression: Expression,
+  locals: Set<string>,
+  out: Set<string>,
+): void {
+  switch (expression.kind) {
+    case "name":
+      if (!locals.has(expression.name)) {
+        out.add(expression.name)
+      }
+      return
+    case "number":
+    case "string":
+    case "boolean":
+      return
+    case "negate":
+      collectNameReferences(expression.operand, locals, out)
+      return
+    case "call":
+      collectNameReferences(expression.callee, locals, out)
+      for (const argument of expression.args) {
+        collectNameReferences(argument, locals, out)
+      }
+      return
+    case "binary":
+      collectNameReferences(expression.left, locals, out)
+      collectNameReferences(expression.right, locals, out)
+      return
+    case "if":
+      collectNameReferences(expression.condition, locals, out)
+      collectNameReferences(expression.thenBranch, locals, out)
+      collectNameReferences(expression.elseBranch, locals, out)
+      return
+    case "record":
+      for (const field of expression.fields) {
+        collectNameReferences(field.value, locals, out)
+      }
+      return
+    case "update":
+      collectNameReferences(expression.base, locals, out)
+      for (const field of expression.fields) {
+        collectNameReferences(field.value, locals, out)
+      }
+      return
+    case "field":
+      collectNameReferences(expression.target, locals, out)
+      return
+    case "sequence":
+    case "list":
+      for (const item of expression.items) {
+        collectNameReferences(item, locals, out)
+      }
+      return
+    case "block": {
+      const extended = new Set(locals)
+      for (const binding of expression.bindings) {
+        collectNameReferences(binding.value, extended, out)
+        extended.add(binding.name)
+      }
+      collectNameReferences(expression.result, extended, out)
+      return
     }
   }
 }
@@ -175,6 +297,7 @@ function checkName(name: string, position: Position, context: Context): void {
     isConstructorName(name) ||
     context.scope.has(name)
   ) {
+    checkLoadTimeReach(name, position, context)
     return
   }
 
@@ -190,6 +313,29 @@ function checkName(name: string, position: Position, context: Context): void {
     `Unknown name "${name}"${suggest(name, context.scope)}`,
     position,
   )
+}
+
+// 値の本体はロード時にその場で評価される。参照している関数が (どれだけ
+// 深く経由しても) まだ定義されていない値に触れるなら、生の ReferenceError
+// が漏れる前にここで止める。呼ばれない枝でも保守的に拒否する
+function checkLoadTimeReach(
+  name: string,
+  position: Position,
+  context: Context,
+): void {
+  if (context.valueName === null) {
+    return
+  }
+  for (const value of context.reachedValues(name)) {
+    if (context.defined.has(value)) {
+      continue
+    }
+    const line = context.valueLines.get(value)
+    throw new CompileError(
+      `"${name}" uses "${value}" (line ${line}), which is not yet defined when "${context.valueName}" is computed — move "${value}" above "${context.valueName}"`,
+      position,
+    )
+  }
 }
 
 // Rejects calling a value that can never be a function — `5 10 20` parses as a
@@ -222,6 +368,7 @@ function uncallableNoun(kind: Expression["kind"]): string | undefined {
     case "update":
       return "a record"
     case "sequence":
+    case "list":
       return "a list"
     case "negate":
     case "binary":

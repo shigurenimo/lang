@@ -359,6 +359,31 @@ describe("program shape at runtime", () => {
   })
 })
 
+describe("calling a non-function", () => {
+  test("fails with a readable error instead of a raw TypeError", () => {
+    const throughValue = evaluate("v = 5\ng x = v x") as {
+      g: (x: number) => unknown
+    }
+    expect(() => throughValue.g(1)).toThrow(
+      'Cannot call "v" like a function — it is 5',
+    )
+
+    const throughField = evaluate("r = { f = 1 }\ng x = r.f x") as {
+      g: (x: number) => unknown
+    }
+    expect(() => throughField.g(1)).toThrow(
+      'Cannot call "f" like a function — it is 1',
+    )
+  })
+
+  test("higher-order calls through the guard still work", () => {
+    const program = evaluate(
+      "double n = n * 2\napply f x = f x\nout = apply double 4",
+    )
+    expect(program.out).toBe(8)
+  })
+})
+
 describe("frozen-random guard", () => {
   test("indirect random calls during value definition fail at evaluate time", () => {
     expect(() => evaluate("helper x = random 0 x\nv = helper 5")).toThrow(

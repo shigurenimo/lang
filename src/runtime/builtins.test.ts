@@ -9,9 +9,11 @@ import {
   cos,
   ctor,
   fill,
+  filter,
   floor,
   fold,
   frame,
+  map,
   max,
   min,
   mod,
@@ -167,6 +169,20 @@ describe("fold", () => {
     expect(() => fold(add, 0, 5 as never)).toThrow(
       '"fold" expects a list, but got 5',
     )
+  })
+})
+
+describe("map / filter", () => {
+  test("reject a non-function even when the list is empty", () => {
+    // ガードが要素ごとの評価に紛れていると、空リストで黙って素通りする
+    expect(() => map(5 as never, [])).toThrow(
+      '"map" expects a function, but got 5',
+    )
+    expect(() => filter(5 as never, [])).toThrow(
+      '"filter" expects a function, but got 5',
+    )
+    expect(map((x) => (x as number) * 2, [1, 2])).toEqual([2, 4])
+    expect(filter((x) => (x as number) > 1, [1, 2])).toEqual([2])
   })
 })
 
