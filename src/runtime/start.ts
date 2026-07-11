@@ -17,8 +17,12 @@ function renderError(context: CanvasContextLike, screen: number, message: string
   const columns = Math.max(1, Math.floor((screen - 8) / CHAR_W))
   let y = 6
   for (const paragraph of message.split("\n")) {
-    for (let start = 0; start < Math.max(1, paragraph.length); start += columns) {
-      drawText(context, paragraph.slice(start, start + columns), 4, y)
+    const chars = Array.from(paragraph)
+    for (let start = 0; start < Math.max(1, chars.length); start += columns) {
+      if (y >= screen) {
+        return
+      }
+      drawText(context, chars.slice(start, start + columns).join(""), 4, y)
       y += LINE_H + 1
     }
   }
@@ -42,7 +46,7 @@ const NAMED_KEYS: Record<string, string> = {
 }
 
 function normalizeKey(key: string): string | null {
-  const named = NAMED_KEYS[key]
+  const named = Object.hasOwn(NAMED_KEYS, key) ? NAMED_KEYS[key] : undefined
   if (named !== undefined) {
     return named
   }
@@ -60,8 +64,23 @@ export function start<Model>(
   if (typeof program !== "object" || program === null || !("init" in program)) {
     throw new Error('The program must define "init"')
   }
-  if (typeof program.view !== "function") {
+  if (!("view" in program)) {
     throw new Error('The program must define "view"')
+  }
+  if (typeof program.view !== "function") {
+    throw new Error('The program "view" must be a function')
+  }
+  if (program.update !== undefined && typeof program.update !== "function") {
+    throw new Error('The program "update" must be a function')
+  }
+
+  const resolvedOptions = {
+    animate: options.animate ?? false,
+    pointer: options.pointer ?? true,
+    keys: options.keys ?? true,
+  }
+  if (resolvedOptions.animate && typeof globalThis.requestAnimationFrame !== "function") {
+    throw new Error("requestAnimationFrame is not available")
   }
 
   const context = canvas.getContext("2d")
@@ -77,15 +96,13 @@ export function start<Model>(
   canvas.width = screen
   canvas.height = screen
 
-  const resolvedOptions = {
-    animate: options.animate ?? false,
-    pointer: options.pointer ?? true,
-    keys: options.keys ?? true,
-  }
   let model = program.init
   let frame = -1
-  let previousTime = 0
+  let previousTime: number | null = null
   let stopped = false
+  let pointerActive = false
+  let keydownActive = false
+  let keyupActive = false
 
   const guarded = <Result>(run: () => Result): Result => {
     try {
@@ -106,7 +123,7 @@ export function start<Model>(
       throw new Error('Cannot dispatch after "stop" was called')
     }
     model = guarded(() => {
-      const next = program.update ? program.update(message, model) : model
+      const next = program.update === undefined ? model : program.update(message, model)
       renderCommands(context, program.view(next))
       return next
     })
@@ -144,35 +161,85 @@ export function start<Model>(
   }
 
   const handleAnimationFrame = (time: number) => {
-    const dt = previousTime === 0 ? 0 : time - previousTime
+    if (stopped) {
+      return
+    }
+    frame = -1
+    const dt = previousTime === null ? 0 : time - previousTime
     previousTime = time
     dispatch(tickMessage(dt))
-    if (typeof globalThis.requestAnimationFrame === "function") {
+    if (!stopped && typeof globalThis.requestAnimationFrame === "function") {
       frame = globalThis.requestAnimationFrame(handleAnimationFrame)
     }
   }
 
   render()
 
-  if (resolvedOptions.pointer) {
-    canvas.addEventListener?.("pointerdown", handlePointerDown)
-  }
-
   // globalThis に addEventListener が無い環境 (テスト等) では黙って購読を諦める
-  const keysActive =
+  const keysSupported =
     resolvedOptions.keys &&
     typeof globalThis.addEventListener === "function" &&
     typeof globalThis.removeEventListener === "function"
-  if (keysActive) {
-    globalThis.addEventListener("keydown", handleKeyDown)
-    globalThis.addEventListener("keyup", handleKeyUp)
+  const pointerSupported =
+    resolvedOptions.pointer &&
+    typeof canvas.addEventListener === "function" &&
+    typeof canvas.removeEventListener === "function"
+
+  const cleanup = () => {
+    const errors: unknown[] = []
+    const attempt = (run: () => void) => {
+      try {
+        run()
+      } catch (error) {
+        errors.push(error)
+      }
+    }
+
+    if (frame !== -1 && typeof globalThis.cancelAnimationFrame === "function") {
+      const pending = frame
+      frame = -1
+      attempt(() => globalThis.cancelAnimationFrame(pending))
+    }
+    if (pointerActive) {
+      pointerActive = false
+      attempt(() => canvas.removeEventListener?.("pointerdown", handlePointerDown))
+    }
+    if (keydownActive) {
+      keydownActive = false
+      attempt(() => globalThis.removeEventListener("keydown", handleKeyDown))
+    }
+    if (keyupActive) {
+      keyupActive = false
+      attempt(() => globalThis.removeEventListener("keyup", handleKeyUp))
+    }
+
+    if (errors.length > 0) {
+      throw errors[0]
+    }
   }
 
-  if (resolvedOptions.animate) {
-    if (typeof globalThis.requestAnimationFrame !== "function") {
-      throw new Error("requestAnimationFrame is not available")
+  try {
+    if (pointerSupported) {
+      pointerActive = true
+      canvas.addEventListener!("pointerdown", handlePointerDown)
     }
-    frame = globalThis.requestAnimationFrame(handleAnimationFrame)
+    if (keysSupported) {
+      keydownActive = true
+      globalThis.addEventListener("keydown", handleKeyDown)
+      keyupActive = true
+      globalThis.addEventListener("keyup", handleKeyUp)
+    }
+    if (resolvedOptions.animate) {
+      frame = globalThis.requestAnimationFrame(handleAnimationFrame)
+    }
+  } catch (error) {
+    stopped = true
+    try {
+      cleanup()
+    } catch {
+      // Preserve the setup error; cleanup is best-effort when start cannot return a handle.
+    }
+    throw error
   }
 
   return {
@@ -180,17 +247,11 @@ export function start<Model>(
     render,
     getModel: () => model,
     stop: () => {
+      if (stopped) {
+        return
+      }
       stopped = true
-      if (frame !== -1 && typeof globalThis.cancelAnimationFrame === "function") {
-        globalThis.cancelAnimationFrame(frame)
-      }
-      if (resolvedOptions.pointer) {
-        canvas.removeEventListener?.("pointerdown", handlePointerDown)
-      }
-      if (keysActive) {
-        globalThis.removeEventListener("keydown", handleKeyDown)
-        globalThis.removeEventListener("keyup", handleKeyUp)
-      }
+      cleanup()
     },
   }
 }

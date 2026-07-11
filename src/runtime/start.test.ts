@@ -13,6 +13,29 @@ describe("start", () => {
     expect(() => start(canvas, { init: 0 } as never)).toThrow('The program must define "view"')
   })
 
+  test("rejects a non-function update at startup", () => {
+    const canvas = { getContext: () => ({ fillRect: () => {} }) }
+    expect(() =>
+      start(canvas, { init: 0, update: 1, view: () => [] } as never),
+    ).toThrow('The program "update" must be a function')
+    expect(() =>
+      start(canvas, { init: 0, update: false, view: () => [] } as never),
+    ).toThrow('The program "update" must be a function')
+  })
+
+  test("rejects a non-function view at startup", () => {
+    const canvas = { getContext: () => ({ fillRect: () => {} }) }
+    expect(() => start(canvas, { init: 0, view: 1 } as never)).toThrow(
+      'The program "view" must be a function',
+    )
+  })
+
+  test("rejects a canvas without a 2d context", () => {
+    expect(() =>
+      start({ getContext: () => null }, { init: 0, view: () => [] }),
+    ).toThrow("2d context is not available")
+  })
+
   test("renders initially and updates on dispatch", () => {
     const listeners = new Map<string, (event: any) => void>()
     const calls: string[] = []
@@ -190,6 +213,23 @@ describe("start", () => {
     expect(downs).toEqual([[100, 200]])
   })
 
+  test("does not create a pointer listener that stop cannot remove", () => {
+    let added = false
+    const runtime = start(
+      {
+        getContext: () => ({ canvas: { width: 0, height: 0 }, fillRect: () => {} }),
+        addEventListener: () => {
+          added = true
+        },
+      },
+      { init: 0, view: () => [] },
+      { keys: false },
+    )
+
+    expect(added).toBe(false)
+    expect(() => runtime.stop()).not.toThrow()
+  })
+
   test("subscribes to keyboard events and normalizes key names", () => {
     const originalAdd = globalThis.addEventListener
     const originalRemove = globalThis.removeEventListener
@@ -237,6 +277,8 @@ describe("start", () => {
       listeners.get("keydown")?.({ key: "b", repeat: true })
       // 修飾キー単体は配送しない
       listeners.get("keydown")?.({ key: "Shift" })
+      // Object.prototype の名前も named key と誤認しない
+      expect(() => listeners.get("keydown")?.({ key: "__proto__" })).not.toThrow()
       listeners.get("keyup")?.({ key: "ArrowLeft" })
 
       expect(messages).toEqual([
@@ -285,6 +327,194 @@ describe("start", () => {
     }
   })
 
+  test("checks requestAnimationFrame before subscribing to pointer events", () => {
+    const originalRequestAnimationFrame = globalThis.requestAnimationFrame
+    Object.defineProperty(globalThis, "requestAnimationFrame", {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    })
+
+    try {
+      const added: string[] = []
+      const canvas = {
+        getContext: () => ({ canvas: { width: 0, height: 0 }, fillRect: () => {} }),
+        addEventListener: (type: string) => added.push(type),
+        removeEventListener: () => {},
+      }
+
+      expect(() =>
+        start(canvas, { init: 0, view: () => [] }, { animate: true, pointer: true, keys: false }),
+      ).toThrow("requestAnimationFrame is not available")
+      expect(added).toEqual([])
+    } finally {
+      Object.defineProperty(globalThis, "requestAnimationFrame", {
+        configurable: true,
+        writable: true,
+        value: originalRequestAnimationFrame,
+      })
+    }
+  })
+
+  test("ignores an animation frame callback that arrives after stop", () => {
+    const originalRequestAnimationFrame = globalThis.requestAnimationFrame
+    const originalCancelAnimationFrame = globalThis.cancelAnimationFrame
+    let callback: ((time: number) => void) | undefined
+    Object.defineProperty(globalThis, "requestAnimationFrame", {
+      configurable: true,
+      writable: true,
+      value: (next: (time: number) => void) => {
+        callback = next
+        return 1
+      },
+    })
+    Object.defineProperty(globalThis, "cancelAnimationFrame", {
+      configurable: true,
+      writable: true,
+      value: () => {},
+    })
+
+    try {
+      const runtime = start(
+        { getContext: () => ({ canvas: { width: 0, height: 0 }, fillRect: () => {} }) },
+        {
+          init: 0,
+          update: (_message: unknown, model: number) => model + 1,
+          view: () => [],
+        },
+        { animate: true, pointer: false, keys: false },
+      )
+
+      runtime.stop()
+      expect(() => callback?.(16)).not.toThrow()
+      expect(runtime.getModel()).toBe(0)
+    } finally {
+      Object.defineProperty(globalThis, "requestAnimationFrame", {
+        configurable: true,
+        writable: true,
+        value: originalRequestAnimationFrame,
+      })
+      Object.defineProperty(globalThis, "cancelAnimationFrame", {
+        configurable: true,
+        writable: true,
+        value: originalCancelAnimationFrame,
+      })
+    }
+  })
+
+  test("uses a nullable first-frame marker when the first timestamp is zero", () => {
+    const originalRequestAnimationFrame = globalThis.requestAnimationFrame
+    const originalCancelAnimationFrame = globalThis.cancelAnimationFrame
+    const callbacks: Array<(time: number) => void> = []
+    Object.defineProperty(globalThis, "requestAnimationFrame", {
+      configurable: true,
+      writable: true,
+      value: (next: (time: number) => void) => {
+        callbacks.push(next)
+        return callbacks.length
+      },
+    })
+    Object.defineProperty(globalThis, "cancelAnimationFrame", {
+      configurable: true,
+      writable: true,
+      value: () => {},
+    })
+
+    try {
+      const deltas: number[] = []
+      const runtime = start(
+        { getContext: () => ({ canvas: { width: 0, height: 0 }, fillRect: () => {} }) },
+        {
+          init: 0,
+          update: (message: unknown, model: number) => {
+            if (isCtorValue(message) && message.$ === "Tick") {
+              deltas.push(message.args[0] as number)
+            }
+            return model
+          },
+          view: () => [],
+        },
+        { animate: true, pointer: false, keys: false },
+      )
+
+      callbacks.shift()?.(0)
+      callbacks.shift()?.(16)
+      expect(deltas).toEqual([0, 16])
+      runtime.stop()
+    } finally {
+      Object.defineProperty(globalThis, "requestAnimationFrame", {
+        configurable: true,
+        writable: true,
+        value: originalRequestAnimationFrame,
+      })
+      Object.defineProperty(globalThis, "cancelAnimationFrame", {
+        configurable: true,
+        writable: true,
+        value: originalCancelAnimationFrame,
+      })
+    }
+  })
+
+  test("rolls back listeners when setup fails partway through", () => {
+    const originalAdd = globalThis.addEventListener
+    const originalRemove = globalThis.removeEventListener
+    const globalRemoved: string[] = []
+    globalThis.addEventListener = ((type: string) => {
+      if (type === "keyup") {
+        throw new Error("keyup setup failed")
+      }
+    }) as typeof globalThis.addEventListener
+    globalThis.removeEventListener = ((type: string) => {
+      globalRemoved.push(type)
+    }) as typeof globalThis.removeEventListener
+
+    try {
+      const canvasRemoved: string[] = []
+      const canvas = {
+        getContext: () => ({ canvas: { width: 0, height: 0 }, fillRect: () => {} }),
+        addEventListener: () => {},
+        removeEventListener: (type: string) => canvasRemoved.push(type),
+      }
+
+      expect(() => start(canvas, { init: 0, view: () => [] })).toThrow("keyup setup failed")
+      expect(canvasRemoved).toEqual(["pointerdown"])
+      expect(globalRemoved).toEqual(["keydown", "keyup"])
+    } finally {
+      globalThis.addEventListener = originalAdd
+      globalThis.removeEventListener = originalRemove
+    }
+  })
+
+  test("attempts every listener cleanup before rethrowing the first failure", () => {
+    const originalAdd = globalThis.addEventListener
+    const originalRemove = globalThis.removeEventListener
+    const globalRemoved: string[] = []
+    globalThis.addEventListener = (() => {}) as typeof globalThis.addEventListener
+    globalThis.removeEventListener = ((type: string) => {
+      globalRemoved.push(type)
+    }) as typeof globalThis.removeEventListener
+
+    try {
+      const runtime = start(
+        {
+          getContext: () => ({ canvas: { width: 0, height: 0 }, fillRect: () => {} }),
+          addEventListener: () => {},
+          removeEventListener: () => {
+            throw new Error("pointer cleanup failed")
+          },
+        },
+        { init: 0, view: () => [] },
+      )
+
+      expect(() => runtime.stop()).toThrow("pointer cleanup failed")
+      expect(globalRemoved).toEqual(["keydown", "keyup"])
+      expect(() => runtime.stop()).not.toThrow()
+    } finally {
+      globalThis.addEventListener = originalAdd
+      globalThis.removeEventListener = originalRemove
+    }
+  })
+
   test("draws runtime errors to the canvas and rethrows", () => {
     const calls: string[] = []
     const context = {
@@ -315,5 +545,54 @@ describe("start", () => {
     // 赤いオーバーレイ (全面 fillRect) と、ピクセルフォントの 1px 矩形群
     expect(calls.some((call) => call === "fillRect:0,0,256,256")).toBe(true)
     expect(calls.filter((call) => call.endsWith(",1,1")).length).toBeGreaterThan(50)
+  })
+
+  test("wraps runtime error text without splitting Unicode characters", () => {
+    const calls: string[] = []
+    const context = {
+      canvas: { width: 64, height: 64 },
+      fillStyle: "",
+      fillRect: (x: number, y: number, width: number, height: number) =>
+        calls.push(`${x},${y},${width},${height}`),
+    }
+    const runtime = start(
+      { getContext: () => context },
+      {
+        screen: 64,
+        init: 0,
+        update: () => {
+          throw new Error("          😀")
+        },
+        view: () => [],
+      },
+      { pointer: false, keys: false },
+    )
+
+    expect(() => runtime.dispatch(ctor("Down", 0, 0))).toThrow("😀")
+    expect(calls.filter((call) => call.endsWith(",1,1"))).toHaveLength(14)
+  })
+
+  test("stops drawing an error once the overlay is below the screen", () => {
+    const calls: number[][] = []
+    const context = {
+      canvas: { width: 64, height: 64 },
+      fillRect: (...args: number[]) => calls.push(args),
+    }
+    const runtime = start(
+      { getContext: () => context },
+      {
+        screen: 64,
+        init: 0,
+        update: () => {
+          throw new Error("A".repeat(10_000))
+        },
+        view: () => [],
+      },
+      { pointer: false, keys: false },
+    )
+
+    expect(() => runtime.dispatch(ctor("Down", 0, 0))).toThrow()
+    // background + 8 visible rows * 11 "A" glyphs * 12 pixels per glyph
+    expect(calls).toHaveLength(1 + 8 * 11 * 12)
   })
 })

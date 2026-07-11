@@ -130,6 +130,7 @@ Mistakes that JavaScript would let through are errors here:
 | You write | You get |
 |---|---|
 | `"a" + 1` | `"+" expects two numbers or two strings, but got "a" and 1` |
+| `[1, toText] == [2, toText]` | `"==" cannot compare functions` |
 | `5 10 20` | `Cannot call a number like a function` |
 | `1 / 0` | `Cannot divide 1 by zero` |
 | `if score then ...` | `"if" expects true or false, but got 42` |
@@ -144,6 +145,7 @@ Mistakes that JavaScript would let through are errors here:
 | `clear "red"` | `"clear" expects a color like "#0f172a" or "rgb(...)", but got "red"` |
 | `text 42 10 20` | `"text" expects a string, but got 42 — convert it with "toText"` |
 | `textWidth 5` | `"textWidth" expects a string, but got 5` |
+| `toText [toText]` | `"toText" cannot convert a function` |
 | `screen = 100` | `"screen" must be 64, 128, or 256, but got 100` |
 | `f 1 = 1` then `f 1 = 2` | `This clause of "f" can never match — the clause on line 1 already covers it` |
 | `spot = { x = random 0 16 }` | `"spot" is computed once — "random" here would freeze a single roll. Give "spot" a parameter to make it a function, or roll inside "update".` |
@@ -155,8 +157,14 @@ Mistakes that JavaScript would let through are errors here:
 | `{ x = 1, x = 2 }` | `The field "x" appears twice in this record` |
 | `[1, 2] 3` | `Cannot call a list like a function` |
 | `v = 5` then `g x = v x` | `Cannot call "v" like a function — it is 5` (at the call) |
+| `view = 1` | `The program "view" must be a function` |
+| `update = 1` | `The program "update" must be a function` |
 | `m.x = 1` | `Records are immutable — a field cannot be assigned. Bind a new name instead, like "next = { m with ... }"` |
 | `map 5 []` | `"map" expects a function, but got 5` |
+| `map add []` where `add` takes two arguments | `"map" expects its function to take 1 argument, but got one taking 2 arguments` |
+| `contains toText []` | `"==" cannot compare functions` |
+| `range 0 1000000` | `"range" cannot create more than 1000000 items, but got 0 to 1000000` |
+| `range 9007199254740992 9007199254740994` | `"range" cannot step by 1 from 9007199254740992` |
 | `view` returns `{ kind = "clear" }` | `"view" must return draw commands, but got { kind = "clear" }` — only commands built by `clear`/`circle`/… count, a record that merely looks like one is refused |
 | `v = f 1` before `w = 5`, where `f` uses `w` | `"f" uses "w" (line 3), which is not yet defined when "v" is computed — move "w" above "v"` |
 
@@ -166,7 +174,8 @@ Mistakes that JavaScript would let through are errors here:
 ## Language tour
 
 **Definitions** bind a name to a value or a function. Names start with a
-lowercase letter. `#` starts a comment.
+lowercase letter or `_`; `_` by itself is reserved for wildcard patterns.
+Uppercase names are constructors. `#` starts a comment.
 
 ```
 greeting = "hello"   # a value
@@ -218,7 +227,8 @@ patterns take lists apart: `[]`, fixed shapes like `[a, b]`, and
 `(x :: rest)` for head and tail. `map`, `filter`, `fold f start list`
 (`f` receives the accumulated value then the item), `contains value list`
 (structural equality), `length`, and `range` are built in — the higher-order
-ones take named functions, so "draw one circle per item" is a
+ones take named functions with the matching arity (`map` / `filter`: one
+argument, `fold`: two), so "draw one circle per item" is a
 `map` in `view`:
 
 ```
@@ -249,32 +259,41 @@ snap to whole numbers, `mod a b` is the euclidean remainder (never negative),
 `sin d` / `cos d` take degrees, and `sqrt` refuses negatives.
 
 **Numbers.** `floor n` rounds toward negative infinity. `sqrt n` needs `n >= 0`.
+Number literals must be finite; an excessively large literal is rejected
+instead of silently becoming `Infinity`.
 `mod a b` is the *euclidean* remainder — the result is always `0` or more, so
 `mod (-1) 4` is `3`, which is what you want when wrapping a position around the
 screen. `sin d` and `cos d` take *degrees*, so `sin 90` is `1`. `random lo hi`
 returns a float in `[lo, hi)` (so `lo` is possible, `hi` is not; `lo == hi`
 returns `lo`). It is the one impure builtin — for a whole number combine it with
 `floor`, as in `floor (random 0 5)` for one of `0..4`.
+`range from to` advances by exactly 1, refuses bounds where floating-point
+precision cannot make that step, and creates at most 1,000,000 items.
 
 **Drawing.** `view` returns draw commands. An indented block of several
 expressions becomes a list, so a view body is just commands in order:
 `clear color`, `fill color`, `circle x y r`, `rect x y w h` (a filled
 rectangle), `frame x y w h` (a 1px outline in the current fill color),
 `sprite rows x y` (a dot-image), and `text s x y`. Use `toText` to display
-non-string values. `text` draws a 4x5 bitmap font and has no lowercase glyphs,
-so lowercase letters render as their uppercase form. `textWidth s` gives the
-pixel width that string will take, so centering is `(screen - textWidth s) / 2`
-instead of a hand-counted magic number.
+non-string values; functions, even inside lists or records, are refused. `text`
+draws a 4x5 bitmap font and has no lowercase glyphs, so lowercase letters
+render as their uppercase form. `textWidth s` gives the pixel width that string
+will take, so centering is `(screen - textWidth s) / 2` instead of a
+hand-counted magic number.
 
-Colors are hex (`#rgb` or `#rrggbb`) or a functional string starting with
-`rgb(` / `rgba(` / `hsl(` / `hsla(` and ending with `)`. Named colors like
-`"red"` are rejected — a fantasy console is hex culture, and the canvas would
-silently keep the old color on a typo like `"redd"` rather than fail. Every
-coordinate and size must also be a finite number: an `Infinity` or `NaN` (say
-from an overflow inside the model) is stopped at the drawing builtin, not
-quietly dropped by the canvas.
+A `frame` whose rounded width or height is zero draws nothing. Circles are
+rasterized only across visible screen rows, so a large off-screen radius does
+not turn into an unbounded scanline loop.
 
-`sprite` takes a list of equal-length strings and paints one pixel per `"X"`
+Colors are hex (`#rgb` or `#rrggbb`) or comma-separated `rgb(...)` /
+`rgba(...)` / `hsl(...)` / `hsla(...)` strings with finite channel values.
+Named colors like `"red"` are rejected — a fantasy console is hex culture, and
+the canvas would silently keep the old color on a typo like `"redd"` rather
+than fail. Every coordinate and size must also be a finite number: an
+`Infinity` or `NaN` (say from an overflow inside the model) is stopped at the
+drawing builtin, not quietly dropped by the canvas.
+
+`sprite` takes a list of strings and paints one pixel per `"X"`
 cell in the current fill color; `"."` and spaces are transparent. Any other
 character stops the program.
 
@@ -292,7 +311,7 @@ view m =
   clear "#111"
   fill "#6cf"
   circle m.x m.y 20
-  text (toText m.x) 10 390
+  text (toText m.x) 10 30
 ```
 
 **The loop.** `init` is the starting model. `update message model` returns

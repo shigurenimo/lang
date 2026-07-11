@@ -6,13 +6,34 @@ export function isCtorValue(value: unknown): value is CtorValue {
   return (
     typeof value === "object" &&
     value !== null &&
-    "$" in value &&
+    Object.hasOwn(value, "$") &&
+    Object.hasOwn(value, "args") &&
     typeof (value as CtorValue).$ === "string" &&
     Array.isArray((value as CtorValue).args)
   )
 }
 
-export function show(value: unknown): string {
+export function containsFunction(value: unknown, seen = new WeakSet<object>()): boolean {
+  if (typeof value === "function") {
+    return true
+  }
+  if (typeof value !== "object" || value === null) {
+    return false
+  }
+  if (seen.has(value)) {
+    return false
+  }
+  seen.add(value)
+  if (Array.isArray(value)) {
+    return value.some((item) => containsFunction(item, seen))
+  }
+  if (isCtorValue(value)) {
+    return value.args.some((item) => containsFunction(item, seen))
+  }
+  return Object.values(value).some((item) => containsFunction(item, seen))
+}
+
+export function show(value: unknown, seen = new WeakSet<object>()): string {
   if (typeof value === "string") {
     return JSON.stringify(value)
   }
@@ -21,19 +42,29 @@ export function show(value: unknown): string {
     return "<function>"
   }
 
-  if (isCtorValue(value)) {
-    return value.args.length === 0 ? value.$ : `(${value.$} ${value.args.map(show).join(" ")})`
-  }
-
-  if (Array.isArray(value)) {
-    return `[${value.map(show).join(", ")}]`
-  }
-
   if (typeof value === "object" && value !== null) {
-    const fields = Object.entries(value)
-      .map(([name, field]) => `${name} = ${show(field)}`)
-      .join(", ")
-    return fields === "" ? "{}" : `{ ${fields} }`
+    if (seen.has(value)) {
+      return "<cycle>"
+    }
+    seen.add(value)
+    try {
+      if (isCtorValue(value)) {
+        return value.args.length === 0
+          ? value.$
+          : `(${value.$} ${value.args.map((item) => show(item, seen)).join(" ")})`
+      }
+
+      if (Array.isArray(value)) {
+        return `[${value.map((item) => show(item, seen)).join(", ")}]`
+      }
+
+      const fields = Object.entries(value)
+        .map(([name, field]) => `${name} = ${show(field, seen)}`)
+        .join(", ")
+      return fields === "" ? "{}" : `{ ${fields} }`
+    } finally {
+      seen.delete(value)
+    }
   }
 
   return String(value)

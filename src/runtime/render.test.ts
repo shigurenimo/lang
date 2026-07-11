@@ -18,6 +18,15 @@ describe("renderCommands", () => {
     )
   })
 
+  test("rejects cyclic draw lists without overflowing the stack", () => {
+    const value: unknown[] = []
+    value.push(value)
+
+    expect(() => renderCommands({}, value as never)).toThrow(
+      '"view" must return draw commands, but got [<cycle>]',
+    )
+  })
+
   test("renders nested command arrays with scanline circles", () => {
     const calls: string[] = []
     const context = {
@@ -39,6 +48,20 @@ describe("renderCommands", () => {
       "fillRect:9,21,3,1",
       "fillRect:10,22,1,1",
     ])
+  })
+
+  test("clips circle scanlines to the fixed screen", () => {
+    const calls: number[][] = []
+    const context = {
+      canvas: { width: 64, height: 64 },
+      fillRect: (...args: number[]) => calls.push(args),
+    }
+
+    renderCommands(context, circle(32, 32, 100_000))
+
+    expect(calls).toHaveLength(64)
+    expect(calls.every((args) => args.every(Number.isFinite))).toBe(true)
+    expect(calls.every(([, , width, height]) => width === 64 && height === 1)).toBe(true)
   })
 
   test("unknown characters render the fallback box, visibly, without throwing", () => {
@@ -104,6 +127,17 @@ describe("renderCommands", () => {
     ])
   })
 
+  test("does not draw a frame whose rounded width or height is zero", () => {
+    const calls: number[][] = []
+    const context = {
+      canvas: { width: 256, height: 256 },
+      fillRect: (...args: number[]) => calls.push(args),
+    }
+
+    renderCommands(context, [frame(10, 10, 0, 5), frame(10, 10, 5, 0.4)])
+    expect(calls).toEqual([])
+  })
+
   test("draws only X cells of a sprite in the current fill color", () => {
     const calls: string[] = []
     const context = {
@@ -128,6 +162,9 @@ describe("renderCommands", () => {
 
     expect(() => renderCommands(context, sprite(["Xo"], 0, 0))).toThrow(
       '"sprite" rows may only contain "X", "." or spaces, but got "o"',
+    )
+    expect(() => renderCommands(context, sprite(["😀"], 0, 0))).toThrow(
+      '"sprite" rows may only contain "X", "." or spaces, but got "😀"',
     )
   })
 })

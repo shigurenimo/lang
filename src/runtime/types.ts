@@ -10,7 +10,7 @@ export type DrawCommand =
   | { kind: "circle"; x: number; y: number; radius: number }
   | { kind: "rect"; x: number; y: number; width: number; height: number }
   | { kind: "frame"; x: number; y: number; width: number; height: number }
-  | { kind: "sprite"; rows: string[]; x: number; y: number }
+  | { kind: "sprite"; rows: readonly string[]; x: number; y: number }
   | { kind: "text"; value: string; x: number; y: number }
 
 export type DrawValue = DrawCommand | DrawValue[]
@@ -22,7 +22,7 @@ const drawCommandBrand = new WeakSet<object>()
 
 export function brandDrawCommand(command: DrawCommand): DrawCommand {
   drawCommandBrand.add(command)
-  return command
+  return Object.freeze(command)
 }
 
 export function isDrawCommand(value: unknown): value is DrawCommand {

@@ -75,6 +75,33 @@ describe("eq", () => {
     expect(eq(1, "1")).toBe(false)
     expect(eq({ x: 1 }, ctor("X", 1))).toBe(false)
     expect(() => eq(() => 1, 1)).toThrow('"==" cannot compare functions')
+    expect(() => eq([1, () => 1], [2, () => 1])).toThrow('"==" cannot compare functions')
+    expect(() => eq({ x: 1, f: () => 1 }, { x: 2, f: () => 1 })).toThrow(
+      '"==" cannot compare functions',
+    )
+    expect(() => eq(ctor("Wrap", 1, () => 1), ctor("Wrap", 2, () => 1))).toThrow(
+      '"==" cannot compare functions',
+    )
+  })
+
+  test("compares cyclic JS values without overflowing the stack", () => {
+    const left: { x: number; self?: unknown; f?: unknown } = { x: 1 }
+    left.self = left
+    const right: { x: number; self?: unknown } = { x: 1 }
+    right.self = right
+    const different: { x: number; self?: unknown } = { x: 2 }
+    different.self = different
+    const leftList: unknown[] = []
+    leftList.push(leftList)
+    const rightList: unknown[] = []
+    rightList.push(rightList)
+
+    expect(eq(left, right)).toBe(true)
+    expect(eq(left, different)).toBe(false)
+    expect(eq(leftList, rightList)).toBe(true)
+
+    left.f = () => 1
+    expect(() => eq(left, right)).toThrow('"==" cannot compare functions')
   })
 })
 

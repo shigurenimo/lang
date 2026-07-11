@@ -23,7 +23,7 @@ export function compileProgram(program: Program) {
   }
 
   const exports = program.definitions
-    .map((definition) => `${definition.name}: ${mangle(definition.name)}`)
+    .map((definition) => `${exportKey(definition.name)}: ${mangle(definition.name)}`)
     .join(", ")
   lines.push(`return { ${exports} };`)
   lines.push("});")
@@ -51,6 +51,10 @@ export function evaluateFactory(factorySource: string, runtime: typeof builtins 
 // never collide with reserved words or the generated "runtime" and "$n" names.
 function mangle(name: string) {
   return `_${name}`
+}
+
+function exportKey(name: string) {
+  return name === "__proto__" ? `[${JSON.stringify(name)}]` : name
 }
 
 function compileDefinition(definition: Definition) {
@@ -106,7 +110,7 @@ export function compileExpression(expression: Expression): string {
   switch (expression.kind) {
     case "name":
       if (builtinNames.has(expression.name)) {
-        return `runtime.${expression.name}`
+        return compileBuiltinReference(expression.name)
       }
       if (isConstructorName(expression.name)) {
         return `runtime.ctor(${JSON.stringify(expression.name)})`
@@ -138,6 +142,15 @@ export function compileExpression(expression: Expression): string {
     case "block":
       return `(() => {\n${compileBindings(expression.bindings)}return ${compileExpression(expression.result)};\n})()`
   }
+}
+
+function compileBuiltinReference(name: string) {
+  return `runtime.withArity(${JSON.stringify(name)}, ${builtinArity(name)}, runtime.${name})`
+}
+
+function builtinArity(name: string) {
+  const builtin = (builtins as Record<string, unknown>)[name]
+  return typeof builtin === "function" ? builtin.length : 0
 }
 
 function compileBindings(bindings: LocalBinding[]) {

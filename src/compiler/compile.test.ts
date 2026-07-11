@@ -97,6 +97,13 @@ describe("evaluate", () => {
     expect((program.shift as (x: number) => number)(1)).toBe(6)
   })
 
+  test("exports a user definition named __proto__ as an own property", () => {
+    const program = evaluate("__proto__ = { x = 1 }\nview m = clear \"#000\"")
+    expect(Object.hasOwn(program, "__proto__")).toBe(true)
+    expect(Object.getPrototypeOf(program)).toBe(Object.prototype)
+    expect((program as Record<string, unknown>).__proto__).toEqual({ x: 1 })
+  })
+
   test("supports recursion", () => {
     const program = evaluate("fact 0 = 1\nfact n = n * fact (n - 1)")
     expect((program.fact as (n: number) => number)(5)).toBe(120)
@@ -122,6 +129,13 @@ describe("evaluate", () => {
     expect((program.pick as (x: boolean) => string)(false)).toBe("no")
     expect((program.sign as (x: number) => string)(-1)).toBe("neg")
     expect((program.sign as (x: number) => string)(7)).toBe("other")
+  })
+
+  test("does not match inherited constructor tags", () => {
+    const program = evaluate("read (Tick dt) = dt\nread _ = 0")
+    const forged = Object.create({ $: "Tick", args: [16] })
+    expect((program.read as (x: unknown) => number)(ctor("Tick", 16))).toBe(16)
+    expect((program.read as (x: unknown) => number)(forged)).toBe(0)
   })
 
   test("evaluates local bindings once, in order", () => {
@@ -158,6 +172,18 @@ describe("evaluate", () => {
 
     expect(() => evaluate("f x y = x\napply g = g 1\nmain = apply f")).toThrow(
       '"f" takes 2 arguments, but got 1',
+    )
+  })
+
+  test("passes builtins as values and checks their arity at runtime", () => {
+    const program = evaluate("f = length\nsizes = map length [[1], [1, 2]]")
+    const f = program.f as (...args: unknown[]) => unknown
+
+    expect(f([1, 2, 3])).toBe(3)
+    expect(program.sizes).toEqual([1, 2])
+    expect(() => f([], 999)).toThrow('"length" takes 1 argument, but got 2')
+    expect(() => evaluate("f = length\nbad = f [] 999")).toThrow(
+      '"length" takes 1 argument, but got 2',
     )
   })
 
@@ -214,6 +240,12 @@ describe("runtime guards", () => {
   test("compares records structurally with ==", () => {
     const program = evaluate("same = { x = 1, y = 2 } == { y = 2, x = 1 }")
     expect(program.same).toBe(true)
+    expect(() => evaluate("bad = [1, toText] == [2, toText]")).toThrow(
+      '"==" cannot compare functions',
+    )
+    expect(() =>
+      evaluate("bad = { x = 1, f = toText } == { x = 2, f = toText }"),
+    ).toThrow('"==" cannot compare functions')
   })
 
   test("rejects reading or updating missing fields", () => {
@@ -282,12 +314,20 @@ describe("lists", () => {
 
   test("constructors and lists stay distinct values", () => {
     const program = evaluate(
-      "tagged = toText (Tick 16)\nplain = toText [1, 2]\nsame = Tick 16 == Tick 16\ndifferent = [1] == Tick 1",
+      "ready = Ready\ntagged = toText (Tick 16)\nplain = toText [1, 2]\nsame = Tick 16 == Tick 16\ndifferent = [1] == Tick 1",
     )
+    expect(program.ready).toEqual(ctor("Ready"))
     expect(program.tagged).toBe("(Tick 16)")
     expect(program.plain).toBe("[1, 2]")
     expect(program.same).toBe(true)
     expect(program.different).toBe(false)
+  })
+
+  test("contains rejects functions even when a short-circuit would hide them", () => {
+    expect(() => evaluate("bad = contains toText []")).toThrow('"==" cannot compare functions')
+    expect(() => evaluate("bad = contains 1 [1, toText]")).toThrow(
+      '"==" cannot compare functions',
+    )
   })
 })
 
@@ -298,6 +338,12 @@ describe("toText", () => {
     expect(program.same).toBe("{ x = 1 }")
 
     expect(() => evaluate("bad = toText 1 2")).toThrow('"toText" takes 1 argument, but got 2')
+    expect(() => evaluate("bad = toText [toText]")).toThrow(
+      '"toText" cannot convert a function',
+    )
+    expect(() => evaluate("bad = toText { f = toText }")).toThrow(
+      '"toText" cannot convert a function',
+    )
     expect(() => evaluate("toText x = x")).toThrow(
       '"toText" is a built-in function and cannot be redefined',
     )
@@ -354,6 +400,32 @@ describe("frozen-random guard", () => {
     const program = evaluate("roll _ = random 0 1000000")
     const roll = program.roll as (x: number) => number
     expect(roll(0)).not.toBe(roll(0))
+  })
+
+  test("remains active across a nested evaluation", () => {
+    const factory = compile("roll _ = random 0 1\nv =\n  x = abs 1\n  roll x")
+    const runtime = {
+      ...builtins,
+      abs: (value: number) => {
+        evaluate("nested = 1")
+        return Math.abs(value)
+      },
+    }
+
+    expect(() => evaluateFactory(factory, runtime)).toThrow(
+      '"random" cannot run while top-level values are being defined',
+    )
+  })
+})
+
+describe("higher-order function contracts", () => {
+  test("rejects the wrong callback arity before looking at list items", () => {
+    expect(() => evaluate("add x y = x + y\nout = map add []")).toThrow(
+      '"map" expects its function to take 1 argument, but got one taking 2 arguments',
+    )
+    expect(() => evaluate("out = map min []")).toThrow(
+      '"map" expects its function to take 1 argument, but got one taking 2 arguments',
+    )
   })
 })
 

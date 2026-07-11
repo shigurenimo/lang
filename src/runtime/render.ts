@@ -14,9 +14,17 @@ export function renderCommands(context: CanvasContextLike, value: DrawValue) {
   }
 }
 
-export function flattenCommands(value: DrawValue): DrawCommand[] {
+export function flattenCommands(value: DrawValue, seen = new WeakSet<object>()): DrawCommand[] {
   if (Array.isArray(value)) {
-    return value.flatMap(flattenCommands)
+    if (seen.has(value)) {
+      throw new Error(`"view" must return draw commands, but got ${show(value)}`)
+    }
+    seen.add(value)
+    try {
+      return value.flatMap((item) => flattenCommands(item, seen))
+    } finally {
+      seen.delete(value)
+    }
   }
 
   // isDrawCommand はビルトインが焼き印したコマンドしか通さない。kind
@@ -47,9 +55,19 @@ function renderCommand(context: CanvasContextLike, command: DrawCommand) {
       const x = Math.round(command.x)
       const y = Math.round(command.y)
       const radius = Math.round(command.radius)
-      for (let dy = -radius; dy <= radius; dy += 1) {
-        const half = Math.floor(Math.sqrt(radius * radius - dy * dy))
-        context.fillRect?.(x - half, y + dy, half * 2 + 1, 1)
+      const width = context.canvas?.width ?? SCREEN_SIZE
+      const height = context.canvas?.height ?? SCREEN_SIZE
+      const firstRow = Math.ceil(Math.max(0, y - radius))
+      const lastRow = Math.floor(Math.min(height - 1, y + radius))
+
+      for (let row = firstRow; row <= lastRow; row += 1) {
+        const dy = row - y
+        const half = circleHalfWidth(radius, dy)
+        const left = Math.max(0, x - half)
+        const right = Math.min(width - 1, x + half)
+        if (left <= right) {
+          context.fillRect?.(left, row, right - left + 1, 1)
+        }
       }
       return
     }
@@ -66,6 +84,9 @@ function renderCommand(context: CanvasContextLike, command: DrawCommand) {
       const y = Math.round(command.y)
       const width = Math.round(command.width)
       const height = Math.round(command.height)
+      if (width === 0 || height === 0) {
+        return
+      }
       context.fillRect?.(x, y, width, 1)
       context.fillRect?.(x, y + height - 1, width, 1)
       context.fillRect?.(x, y, 1, height)
@@ -76,14 +97,13 @@ function renderCommand(context: CanvasContextLike, command: DrawCommand) {
       const originX = Math.round(command.x)
       const originY = Math.round(command.y)
       command.rows.forEach((row, dy) => {
-        for (let dx = 0; dx < row.length; dx += 1) {
-          const cell = row[dx]
+        Array.from(row).forEach((cell, dx) => {
           if (cell === "X") {
             context.fillRect?.(originX + dx, originY + dy, 1, 1)
           } else if (cell !== "." && cell !== " ") {
             throw new Error(`"sprite" rows may only contain "X", "." or spaces, but got "${cell}"`)
           }
-        }
+        })
       })
       return
     }
@@ -91,4 +111,18 @@ function renderCommand(context: CanvasContextLike, command: DrawCommand) {
       drawText(context, command.value, command.x, command.y)
       return
   }
+}
+
+const MAX_SQUARABLE = Math.sqrt(Number.MAX_VALUE)
+
+function circleHalfWidth(radius: number, dy: number): number {
+  if (radius === 0) {
+    return 0
+  }
+  if (radius <= MAX_SQUARABLE) {
+    return Math.floor(Math.sqrt(radius * radius - dy * dy))
+  }
+
+  const ratio = dy / radius
+  return Math.floor(radius * Math.sqrt(Math.max(0, 1 - ratio * ratio)))
 }

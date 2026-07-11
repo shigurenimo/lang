@@ -231,6 +231,18 @@ describe("parsePatterns", () => {
     })
   })
 
+  test("rejects cons tails that can never be lists", () => {
+    expect(() => parsePatterns("f (x :: 1)")).toThrow(
+      'The right side of "::" in a pattern must match a list',
+    )
+    expect(() => parsePatterns("f (x :: Tick 1)")).toThrow(
+      'The right side of "::" in a pattern must match a list',
+    )
+    expect(() => parsePatterns("f (x :: y :: false)")).toThrow(
+      'The right side of "::" in a pattern must match a list',
+    )
+  })
+
   test("rejects builtin names as pattern names", () => {
     expect(() => parsePatterns("f circle")).toThrow(
       '"circle" is a built-in function and cannot be used as a pattern name',
@@ -438,6 +450,9 @@ double x = x * 2 # doubled
     expect(() => parseProgram("screen = true")).toThrow(
       '"screen" must be 64, 128, or 256, but got true',
     )
+    expect(() => parseProgram("screen = -1")).toThrow(
+      '"screen" must be 64, 128, or 256, but got -1',
+    )
     // 妥当なリテラルと、リテラルでない式は通す (式は実行時ガードに委ねる)
     expect(parseProgram("screen = 128").definitions).toHaveLength(1)
     expect(parseProgram("screen = 64 * 2").definitions).toHaveLength(1)
@@ -482,6 +497,16 @@ double x = x * 2 # doubled
       "Cannot call a number like a function — if you meant a negative argument, wrap it in parentheses like (f (-5))",
     )
     expect(() => parseProgram('v = "hi" 1')).toThrow("Cannot call a string like a function")
+    expect(() => parseProgram("v = true 1")).toThrow("Cannot call a boolean like a function")
+    expect(() => parseProgram("v = { x = 1 } 2")).toThrow(
+      "Cannot call a record like a function",
+    )
+    expect(() => parseProgram("v = (1 + 2) 3")).toThrow(
+      "Cannot call the result of an operator like a function",
+    )
+    expect(() => parseProgram("v = (-1) 2")).toThrow(
+      "Cannot call the result of an operator like a function",
+    )
   })
 
   test("rejects calling a list literal like a function", () => {
@@ -512,6 +537,23 @@ double x = x * 2 # doubled
     )
     // 先に定義されていれば通る
     expect(parseProgram("w = 5\nf x = w + x\nv = f 1").definitions).toHaveLength(3)
+  })
+
+  test("tracks later values through every expression container", () => {
+    const source = `
+v = f 1
+f x =
+  negative = -x
+  record = if true then { value = later } else { value = negative }
+  values = [{ record with value = later }.value]
+  values
+  later
+later = 5
+`.trim()
+
+    expect(() => parseProgram(source)).toThrow(
+      '"f" uses "later" (line 8), which is not yet defined when "v" is computed',
+    )
   })
 
   test("rejects assigning to a record field", () => {

@@ -82,7 +82,14 @@ export function tokenize(source: string, startLine = 1): Token[] {
 
     if (isDigit(char)) {
       const raw = readNumber(source, index)
-      push({ type: "number", value: Number(raw), raw }, raw.length)
+      const value = Number(raw)
+      if (!Number.isFinite(value)) {
+        throw new CompileError(`Number literal must be finite, but got "${raw}"`, {
+          line,
+          column,
+        })
+      }
+      push({ type: "number", value, raw }, raw.length)
       continue
     }
 

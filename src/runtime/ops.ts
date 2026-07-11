@@ -1,4 +1,4 @@
-import { isCtorValue, show } from "./show"
+import { containsFunction, isCtorValue, show } from "./show"
 
 // Runtime guards behind every operator the language has. Compiled code calls
 // these instead of the raw JavaScript operators, so a type mismatch fails
@@ -60,23 +60,48 @@ export function cond(value: unknown): boolean {
 }
 
 export function eq(left: unknown, right: unknown): boolean {
-  if (typeof left === "function" || typeof right === "function") {
+  if (containsFunction(left) || containsFunction(right)) {
     throw new Error('"==" cannot compare functions')
   }
 
+  return eqComparable(left, right, new WeakMap())
+}
+
+function eqComparable(
+  left: unknown,
+  right: unknown,
+  seen: WeakMap<object, WeakSet<object>>,
+): boolean {
+  if (typeof left === "object" && left !== null && typeof right === "object" && right !== null) {
+    let matches = seen.get(left)
+    if (matches?.has(right)) {
+      return true
+    }
+    if (matches === undefined) {
+      matches = new WeakSet()
+      seen.set(left, matches)
+    }
+    matches.add(right)
+  }
+
   if (Array.isArray(left) && Array.isArray(right)) {
-    return left.length === right.length && left.every((item, index) => eq(item, right[index]))
+    return (
+      left.length === right.length &&
+      left.every((item, index) => eqComparable(item, right[index], seen))
+    )
   }
 
   if (isCtorValue(left) && isCtorValue(right)) {
-    return left.$ === right.$ && eq(left.args, right.args)
+    return left.$ === right.$ && eqComparable(left.args, right.args, seen)
   }
 
   if (isRecord(left) && isRecord(right)) {
     const names = Object.keys(left)
     return (
       names.length === Object.keys(right).length &&
-      names.every((name) => Object.hasOwn(right, name) && eq(left[name], right[name]))
+      names.every(
+        (name) => Object.hasOwn(right, name) && eqComparable(left[name], right[name], seen),
+      )
     )
   }
 

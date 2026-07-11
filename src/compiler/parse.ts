@@ -481,11 +481,24 @@ function parseParenPattern(state: State, bound: Set<string>): Pattern {
 
 // "::" の右側 (右結合なので再帰)
 function withConsTail(state: State, bound: Set<string>, head: Pattern): Pattern {
+  const tailStart = peek(state)
   const tail = parseConsOperand(state, bound)
   if (matchSymbol(state, "::")) {
     return { kind: "cons", head, tail: withConsTail(state, bound, tail) }
   }
+  if (!canMatchList(tail)) {
+    throw new CompileError('The right side of "::" in a pattern must match a list', tailStart)
+  }
   return { kind: "cons", head, tail }
+}
+
+function canMatchList(pattern: Pattern): boolean {
+  return (
+    pattern.kind === "wildcard" ||
+    pattern.kind === "name" ||
+    pattern.kind === "list" ||
+    pattern.kind === "cons"
+  )
 }
 
 // "::" のオペランドになれるパターン。大文字ならコンストラクタ+引数

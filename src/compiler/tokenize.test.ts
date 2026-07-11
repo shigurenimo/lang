@@ -52,6 +52,13 @@ describe("tokenize", () => {
     expect(kinds("3.14")).toEqual([["number", 3.14]])
   })
 
+  test("rejects a number literal that overflows", () => {
+    const literal = "9".repeat(400)
+    expect(() => tokenize(literal)).toThrow(
+      `Line 1: Number literal must be finite, but got "${literal}"`,
+    )
+  })
+
   test("stops number at second dot", () => {
     expect(kinds("1.2.x")).toEqual([
       ["number", 1.2],

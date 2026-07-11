@@ -13,6 +13,7 @@ import {
   floor,
   fold,
   frame,
+  isCtor,
   map,
   max,
   min,
@@ -26,6 +27,7 @@ import {
   sin,
   sprite,
   sqrt,
+  text,
   textWidth,
   toText,
 } from "./builtins"
@@ -41,6 +43,19 @@ describe("show", () => {
     expect(show({ x: 1, y: "a" })).toBe('{ x = 1, y = "a" }')
     expect(show({})).toBe("{}")
     expect(show([1, 2])).toBe("[1, 2]")
+
+    const forged = Object.create({ $: "Tick", args: [16] })
+    expect(show(forged)).toBe("{}")
+  })
+
+  test("formats cyclic JS values without overflowing the stack", () => {
+    const record: { x: number; self?: unknown } = { x: 1 }
+    record.self = record
+    const list: unknown[] = []
+    list.push(list)
+
+    expect(show(record)).toBe("{ x = 1, self = <cycle> }")
+    expect(show(list)).toBe("[<cycle>]")
   })
 })
 
@@ -65,6 +80,12 @@ describe("ctor", () => {
   test("creates tagged value array", () => {
     expect(ctor("Tick", 16)).toEqual({ $: "Tick", args: [16] })
     expect(ctor("Down", 10, 20)).toEqual({ $: "Down", args: [10, 20] })
+  })
+
+  test("recognizes only own constructor tags", () => {
+    const forged = Object.create({ $: "Tick", args: [16] })
+    expect(isCtor(ctor("Tick", 16), "Tick", 1)).toBe(true)
+    expect(isCtor(forged, "Tick", 1)).toBe(false)
   })
 })
 
@@ -98,15 +119,19 @@ describe("color validation", () => {
     expect(clear("#fff")).toMatchObject({ color: "#fff" })
     expect(clear("#0f172a")).toMatchObject({ color: "#0f172a" })
     expect(fill("rgb(0, 5, 0)")).toMatchObject({ color: "rgb(0, 5, 0)" })
+    expect(fill("rgb(100%, 0%, 50%)")).toMatchObject({ color: "rgb(100%, 0%, 50%)" })
     expect(fill("rgba(0, 0, 0, 0.5)")).toMatchObject({
       color: "rgba(0, 0, 0, 0.5)",
     })
     expect(fill("hsl(200, 50%, 50%)")).toMatchObject({
       color: "hsl(200, 50%, 50%)",
     })
+    expect(fill("hsla(200, 50%, 50%, 75%)")).toMatchObject({
+      color: "hsla(200, 50%, 50%, 75%)",
+    })
   })
 
-  test("rejects malformed hex, named colors, and bad lengths", () => {
+  test("rejects malformed hex, named colors, bad lengths, and invalid functions", () => {
     expect(() => clear("#zzz")).toThrow(
       '"clear" expects a color like "#0f172a" or "rgb(...)", but got "#zzz"',
     )
@@ -116,6 +141,21 @@ describe("color validation", () => {
     expect(() => clear("#12345")).toThrow(
       '"clear" expects a color like "#0f172a" or "rgb(...)", but got "#12345"',
     )
+    expect(() => clear("rgb()")).toThrow(
+      '"clear" expects a color like "#0f172a" or "rgb(...)", but got "rgb()"',
+    )
+    expect(() => clear("rgb(nope)")).toThrow(
+      '"clear" expects a color like "#0f172a" or "rgb(...)", but got "rgb(nope)"',
+    )
+    expect(() => clear("rgb(300, 0, 0)")).toThrow(
+      '"clear" expects a color like "#0f172a" or "rgb(...)", but got "rgb(300, 0, 0)"',
+    )
+    expect(() => clear("rgba(0, 0, 0, wat)")).toThrow(
+      '"clear" expects a color like "#0f172a" or "rgb(...)", but got "rgba(0, 0, 0, wat)"',
+    )
+    expect(() => clear("hsl(200, 50, 50%)")).toThrow(
+      '"clear" expects a color like "#0f172a" or "rgb(...)", but got "hsl(200, 50, 50%)"',
+    )
   })
 })
 
@@ -124,10 +164,19 @@ describe("textWidth", () => {
     expect(textWidth("")).toBe(0)
     expect(textWidth("game over")).toBe(45)
     expect(textWidth("ab")).toBe(10)
+    expect(textWidth("😀A")).toBe(10)
   })
 
   test("rejects a non-string with the offending value", () => {
     expect(() => textWidth(5 as never)).toThrow('"textWidth" expects a string, but got 5')
+  })
+})
+
+describe("text", () => {
+  test("rejects non-strings before creating a draw command", () => {
+    expect(() => text(42 as never, 0, 0)).toThrow(
+      '"text" expects a string, but got 42 — convert it with "toText"',
+    )
   })
 })
 
@@ -150,15 +199,24 @@ describe("fold", () => {
     expect(fold(add, 0, [1, 2, 3, 4])).toBe(10)
     expect(fold(add, 100, [])).toBe(100)
     expect(() => fold(5 as never, 0, [])).toThrow('"fold" expects a function, but got 5')
+    expect(() => fold((item) => item, 0, [])).toThrow(
+      '"fold" expects its function to take 2 arguments, but got one taking 1 argument',
+    )
     expect(() => fold(add, 0, 5 as never)).toThrow('"fold" expects a list, but got 5')
   })
 })
 
 describe("map / filter", () => {
-  test("reject a non-function even when the list is empty", () => {
+  test("reject an invalid function even when the list is empty", () => {
     // ガードが要素ごとの評価に紛れていると、空リストで黙って素通りする
     expect(() => map(5 as never, [])).toThrow('"map" expects a function, but got 5')
     expect(() => filter(5 as never, [])).toThrow('"filter" expects a function, but got 5')
+    expect(() => map(((a: unknown, _b: unknown) => a) as never, [])).toThrow(
+      '"map" expects its function to take 1 argument, but got one taking 2 arguments',
+    )
+    expect(() => filter(((a: unknown, _b: unknown) => a) as never, [])).toThrow(
+      '"filter" expects its function to take 1 argument, but got one taking 2 arguments',
+    )
     expect(map((x) => (x as number) * 2, [1, 2])).toEqual([2, 4])
     expect(filter((x) => (x as number) > 1, [1, 2])).toEqual([2])
   })
@@ -171,6 +229,8 @@ describe("contains", () => {
     expect(contains(ctor("Just", 1), [ctor("Just", 1)])).toBe(true)
     expect(contains(5, [])).toBe(false)
     expect(() => contains(1, 2 as never)).toThrow('"contains" expects a list, but got 2')
+    expect(() => contains(() => 1, [])).toThrow('"==" cannot compare functions')
+    expect(() => contains(1, [1, () => 1])).toThrow('"==" cannot compare functions')
   })
 })
 
@@ -178,6 +238,16 @@ describe("range", () => {
   test("steps by one from fractional starts — floats are legal bounds", () => {
     expect(range(1.5, 4)).toEqual([1.5, 2.5, 3.5])
     expect(range(3, 1)).toEqual([])
+    expect(range(Number.MAX_VALUE, Number.MAX_VALUE)).toEqual([Number.MAX_VALUE])
+  })
+
+  test("rejects ranges that cannot be built safely", () => {
+    expect(() => range(0, 1_000_000)).toThrow(
+      '"range" cannot create more than 1000000 items, but got 0 to 1000000',
+    )
+    expect(() => range(9_007_199_254_740_992, 9_007_199_254_740_994)).toThrow(
+      '"range" cannot step by 1 from 9007199254740992',
+    )
   })
 })
 
@@ -189,13 +259,20 @@ describe("mod", () => {
 })
 
 describe("toText", () => {
-  test("converts any value to the text the language would write", () => {
+  test("converts printable values to the text the language would write", () => {
+    const cyclic: { self?: unknown } = {}
+    cyclic.self = cyclic
+
     expect(toText(42)).toBe("42")
     expect(toText("hi")).toBe("hi")
     expect(toText(true)).toBe("true")
     expect(toText(ctor("Down", 1, 2))).toBe("(Down 1 2)")
     expect(toText({ x: 1 })).toBe("{ x = 1 }")
+    expect(toText(cyclic)).toBe("{ self = <cycle> }")
     expect(() => toText(() => 1)).toThrow('"toText" cannot convert a function')
+    expect(() => toText([() => 1])).toThrow('"toText" cannot convert a function')
+    expect(() => toText({ f: () => 1 })).toThrow('"toText" cannot convert a function')
+    expect(() => toText(ctor("Wrap", () => 1))).toThrow('"toText" cannot convert a function')
   })
 })
 
@@ -245,6 +322,10 @@ describe("mod", () => {
     expect(mod(7, 3)).toBe(1)
     expect(mod(-1, 4)).toBe(3)
     expect(mod(-5, 4)).toBe(3)
+    expect(mod(1, -4)).toBe(1)
+    expect(mod(-1, -4)).toBe(3)
+    expect(mod(1, Number.MAX_VALUE)).toBe(1)
+    expect(Object.is(mod(-4, 2), -0)).toBe(false)
   })
 
   test("rejects a zero divisor", () => {
@@ -262,6 +343,8 @@ describe("sin and cos", () => {
     expect(sin(0)).toBeCloseTo(0)
     expect(cos(0)).toBeCloseTo(1)
     expect(cos(180)).toBeCloseTo(-1)
+    expect(Number.isFinite(sin(Number.MAX_VALUE))).toBe(true)
+    expect(Number.isFinite(cos(Number.MAX_VALUE))).toBe(true)
   })
 
   test("reject non-numbers", () => {
@@ -298,6 +381,26 @@ describe("random", () => {
     expect(random(4, 4)).toBe(4)
   })
 
+  test("stays finite for huge ranges and never rounds up to hi", () => {
+    const original = Math.random
+    Math.random = () => 0.75
+    try {
+      const max = Number.MAX_VALUE
+      const huge = random(-max, max)
+      expect(Number.isFinite(huge)).toBe(true)
+      expect(huge).toBeGreaterThanOrEqual(-max)
+      expect(huge).toBeLessThan(max)
+
+      const low = 1
+      const high = low + Number.EPSILON
+      const narrow = random(low, high)
+      expect(narrow).toBe(low)
+      expect(narrow).toBeLessThan(high)
+    } finally {
+      Math.random = original
+    }
+  })
+
   test("rejects low greater than high", () => {
     expect(() => random(5, 1)).toThrow('"random" needs low <= high, but got 5 and 1')
   })
@@ -317,6 +420,21 @@ describe("sprite", () => {
     })
   })
 
+  test("copies and freezes rows after validation", () => {
+    const rows = ["X."]
+    const command = sprite(rows, 3, 4)
+
+    rows[0] = "o"
+    rows.push("XX")
+
+    expect(command.kind).toBe("sprite")
+    if (command.kind !== "sprite") {
+      throw new Error("expected a sprite command")
+    }
+    expect(command.rows).toEqual(["X."])
+    expect(Object.isFrozen(command.rows)).toBe(true)
+  })
+
   test("rejects rows that are not a list", () => {
     expect(() => sprite(5 as never, 0, 0)).toThrow('"sprite" expects a list of strings, but got 5')
   })
@@ -333,6 +451,13 @@ describe("sprite", () => {
 })
 
 describe("draw commands", () => {
+  test("are immutable once validated", () => {
+    const command = clear("#000")
+    expect(Object.isFrozen(command)).toBe(true)
+    expect(Reflect.set(command, "color", "red")).toBe(false)
+    expect(command).toEqual({ kind: "clear", color: "#000" })
+  })
+
   test("clear", () => {
     expect(clear("#000")).toEqual({ kind: "clear", color: "#000" })
   })
