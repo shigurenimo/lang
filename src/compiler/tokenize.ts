@@ -1,6 +1,17 @@
 import { CompileError } from "./error"
 
-export type Keyword = "if" | "then" | "else" | "with" | "true" | "false"
+export type Keyword =
+  | "if"
+  | "then"
+  | "else"
+  | "with"
+  | "true"
+  | "false"
+  | "and"
+  | "or"
+  | "is"
+  | "contains"
+  | "mod"
 
 export type SymbolToken =
   | "("
@@ -15,8 +26,11 @@ export type SymbolToken =
   | "*"
   | "/"
   | "=="
+  | "!="
   | "<"
   | ">"
+  | "<="
+  | ">="
   | "["
   | "]"
   | "::"
@@ -36,7 +50,19 @@ type TokenBody =
 
 export type Token = TokenPosition & TokenBody
 
-const keywords = new Set<Keyword>(["if", "then", "else", "with", "true", "false"])
+const keywords = new Set<Keyword>([
+  "if",
+  "then",
+  "else",
+  "with",
+  "true",
+  "false",
+  "and",
+  "or",
+  "is",
+  "contains",
+  "mod",
+])
 
 export function tokenize(source: string, startLine = 1): Token[] {
   const tokens: Token[] = []
@@ -186,8 +212,10 @@ function readIdentifier(source: string, start: number) {
 const symbols = new Set<string>("(){}[],.=+-*/<>".split(""))
 
 function readSymbol(source: string, start: number): SymbolToken | null {
+  // "==" と "!=" は言語には無いが、他言語の癖で書いたとき "is" へ誘導する
+  // ためにトークンとしては読む (パーサが読めるメッセージで拒否する)
   const two = source.slice(start, start + 2)
-  if (two === "==" || two === "::") {
+  if (two === "==" || two === "!=" || two === "::" || two === "<=" || two === ">=") {
     return two
   }
 

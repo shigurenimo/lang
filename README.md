@@ -37,10 +37,16 @@ view m =
   record updates (`{ m with ball = … }`), the bitmap-font scoreboard, life
   pips, and a pixel skull with click-to-restart on game over.
 - [catch.html](catch.html) — a retro 256x256 pixel game: falling blocks spawn
-  into a list, recursion moves and settles them, `map` draws them, and five
-  misses end the game. When a helper needs extra state (the pad position, the
-  frame's `dt`), it recurses over the list instead of reaching for a lambda —
-  that is the idiom here.
+  into a list, `map (glide dt _)` moves them, `filter` splits the landed
+  from the airborne, and five misses end the game. When a helper needs extra
+  state (the pad position, the frame's `dt`), a blank hands it over —
+  `filter (onPad m.pad _) fallen` — instead of a lambda; that is the idiom
+  here.
+- [bricks.html](bricks.html) — a ball-and-paddle brick breaker: hold
+  left/right (or `a` / `d`) to steer, `and` chains carry every collision
+  test, a two-literal-pattern recursion lays the 8x5 wall, and
+  `filter (outlives b _)` drops the bricks the ball has hit. Clear the wall
+  to win; lose three balls and the skull appears.
 - [snake.html](snake.html) — the arcade snake on a `screen = 128` grid of
   16x16 cells. Arrow keys or WASD (`Press "left"` / `Press "a"` … / `Release`)
   steer; the head wraps
@@ -59,12 +65,20 @@ Two rules drive everything:
 1. **Small.** Few syntax forms, few builtins, no configuration. If a feature
    can be left out, it is. Features graduate in only when a real program
    needs them (`abs` and `clamp` earned their place in a paddle game; lists
-   earned theirs when "draw N things" became unwritable).
+   earned theirs when "draw N things" became unwritable; `and` / `or` /
+   `<=` / `>=` earned theirs when every collision test contorted into
+   `if … then false else true`).
 2. **Nothing fails silently.** There is no static type system, but every
    primitive validates its inputs at runtime, so any mistake stops the program
    at the exact line it happens — with a message that shows the offending
    value the way you would have written it, and, where possible, how to fix
    it.
+3. **Reads aloud.** Where a word and a symbol compete, the word wins if the
+   line then reads like English: `if … then … else`, `and`, `or`, `not`,
+   `is`, `is not`, `list contains value`, `a mod b`, `{ m with x = 1 }`.
+   Arithmetic stays symbolic — math is already a notation. Writing `==`,
+   `!=`, or a comparison `=` is not an unknown-symbol error but a pointer to
+   the word this language uses.
 
 ### What this language deliberately is not
 
@@ -77,9 +91,16 @@ proves it wrong.
   runtime, on the executed path only. That trade is taken knowingly.
 - **Not a functional programming language.** It borrows FP's *data* tools —
   pure functions, immutable records, pattern matching — and rejects FP's
-  *abstraction* tools: no lambdas, no currying, no point-free style, no
-  operator sections. Every function has a name and a top-level home you can
-  point at. Higher-order builtins like `map` take named functions.
+  *abstraction* tools: no lambdas, no implicit currying, no point-free
+  style, no operator sections. Every function has a name and a top-level
+  home you can point at. Higher-order builtins like `map` take named
+  functions. One concession, earned after three samples grew mirror-image
+  recursions just to thread one extra value to a predicate: a call may
+  leave a **blank** — `filter (onPad pad _) drops` is the function of the
+  blank, with `pad` fixed. The blank is explicit, so forgetting an argument
+  is still a loud error, not a silently created function; blanks do not
+  work in operators (no sections), and the resulting function checks its
+  argument count like any named function.
 - **No monads, no Maybe/Result.** The problems monads solve are removed by
   construction instead: effects belong to the runtime (the Elm loop),
   absence is a constructor plus a pattern match, and errors stop the
@@ -117,6 +138,15 @@ proves it wrong.
   is the result. Every line still parses on its own — the line-oriented
   parser is the reason the whole compiler stays readable in an afternoon,
   and no convenience is worth losing that.
+- **No user-defined operators.** The infix words (`and`, `or`, `is`,
+  `is not`, `contains`, `mod`) are grammar, promoted one at a time. A
+  program cannot mint its own: calls are juxtaposition (`f x y`), so letting
+  any name sit infix would make `map dot list` ambiguous between a call and
+  an operator chain, and the parser would need per-name declarations to
+  decide. A word is granted infix status when it takes two arguments, reads
+  subject-verb-object in English, and a real sample already uses it — and
+  its prefix spelling dies the same day, so there is never two ways to
+  write one thing.
 
 ```
 Line 2: Unknown name "circl". Did you mean "circle"?
@@ -130,10 +160,16 @@ Mistakes that JavaScript would let through are errors here:
 | You write | You get |
 |---|---|
 | `"a" + 1` | `"+" expects two numbers or two strings, but got "a" and 1` |
-| `[1, toText] == [2, toText]` | `"==" cannot compare functions` |
+| `a == b` | `Write "is" instead of "==" to compare values` |
+| `a != b` | `Write "is not" instead of "!=" to compare values` |
+| `if x = 1 then …` | `To compare values write "is" — "=" only defines a name` |
+| `[1, toText] is [2, toText]` | `"is" cannot compare functions` |
 | `5 10 20` | `Cannot call a number like a function` |
 | `1 / 0` | `Cannot divide 1 by zero` |
 | `if score then ...` | `"if" expects true or false, but got 42` |
+| `1 and true` | `"and" expects true or false, but got 1` |
+| `not 5` | `"not" expects true or false, but got 5` |
+| `"a" <= 1` | `"<=" expects numbers, but got "a"` |
 | `m.speling` | `The record { x = 1 } has no field "speling"` |
 | `{ m with q = 1 }` (no `q`) | `The record { x = 1 } has no field "q"` |
 | `update (Tick dt) m` on a click | `No pattern of "update" matched: (Down 10 20), { x = 200 } — add a final clause like "update _ _ = ..." to handle the rest` |
@@ -150,7 +186,11 @@ Mistakes that JavaScript would let through are errors here:
 | `f 1 = 1` then `f 1 = 2` | `This clause of "f" can never match — the clause on line 1 already covers it` |
 | `spot = { x = random 0 16 }` | `"spot" is computed once — "random" here would freeze a single roll. Give "spot" a parameter to make it a function, or roll inside "update".` |
 | `double 1 2` | `"double" takes 1 argument, but got 2` |
-| `mod 5 0` | `"mod" expects a non-zero divisor, but got 0` |
+| `v = _ + 1` | `"_" can only be a pattern or a blank argument in a call like "filter (onPad pad _) drops"` |
+| `(onPad pad _) a b` | `"onPad … _" takes 1 argument, but got 2` |
+| `5 mod 0` | `"mod" expects a non-zero divisor, but got 0` |
+| `mod a b` | `Write "a mod b" — "mod" goes between its operands` |
+| `contains c body` | `Write "list contains value" — "contains" goes between its operands` |
 | `sqrt (-1)` | `"sqrt" expects 0 or more, but got -1` |
 | `random 5 1` | `"random" needs low <= high, but got 5 and 1` |
 | `sprite ["Xo"] 0 0` | `"sprite" rows may only contain "X", "." or spaces, but got "o"` |
@@ -162,20 +202,22 @@ Mistakes that JavaScript would let through are errors here:
 | `m.x = 1` | `Records are immutable — a field cannot be assigned. Bind a new name instead, like "next = { m with ... }"` |
 | `map 5 []` | `"map" expects a function, but got 5` |
 | `map add []` where `add` takes two arguments | `"map" expects its function to take 1 argument, but got one taking 2 arguments` |
-| `contains toText []` | `"==" cannot compare functions` |
+| `[] contains toText` | `"is" cannot compare functions` |
+| an `update` body of two result lines | `"update" must return one next model, but its body is 2 expressions — a body of several expressions becomes a list, which only "view" wants. Bind intermediate lines like "name = ..."` |
+| `chase x = chase (x + 1)` runs | `"chase" recursed too deeply — no clause stopped the recursion. Check that a base clause matches and the arguments move toward it` |
 | `range 0 1000000` | `"range" cannot create more than 1000000 items, but got 0 to 1000000` |
 | `range 9007199254740992 9007199254740994` | `"range" cannot step by 1 from 9007199254740992` |
 | `view` returns `{ kind = "clear" }` | `"view" must return draw commands, but got { kind = "clear" }` — only commands built by `clear`/`circle`/… count, a record that merely looks like one is refused |
 | `v = f 1` before `w = 5`, where `f` uses `w` | `"f" uses "w" (line 3), which is not yet defined when "v" is computed — move "w" above "v"` |
 
-`==` compares records and constructor values structurally:
-`{ x = 1 } == { x = 1 }` is `true`.
+`is` compares records and constructor values structurally:
+`{ x = 1 } is { x = 1 }` is `true`, and `is not` is its negation.
 
 ## Language tour
 
 **Definitions** bind a name to a value or a function. Names start with a
-lowercase letter or `_`; `_` by itself is reserved for wildcard patterns.
-Uppercase names are constructors. `#` starts a comment.
+lowercase letter or `_`; `_` by itself is reserved for wildcard patterns and
+blank arguments. Uppercase names are constructors. `#` starts a comment.
 
 ```
 greeting = "hello"   # a value
@@ -225,11 +267,20 @@ answer = init.x + init.y
 **Lists** hold any number of values. `::` prepends (right-associative), and
 patterns take lists apart: `[]`, fixed shapes like `[a, b]`, and
 `(x :: rest)` for head and tail. `map`, `filter`, `fold f start list`
-(`f` receives the accumulated value then the item), `contains value list`
-(structural equality), `length`, and `range` are built in — the higher-order
-ones take named functions with the matching arity (`map` / `filter`: one
-argument, `fold`: two), so "draw one circle per item" is a
-`map` in `view`:
+(`f` receives the accumulated value then the item), `length`, and `range`
+are built in, and `list contains value` (structural equality) is an infix
+word like `is`. The higher-order builtins take named functions with the
+matching arity (`map` / `filter`: one argument, `fold`: two), so "draw one
+circle per item" is a `map` in `view`.
+
+When the named function needs context, fill it in with a **blank**:
+`filter (onPad pad _) drops` fixes `pad` now and passes each drop into the
+`_` later. A call with blanks is the function of its blanks — the fixed
+arguments are computed once, when the function is made, and calling it with
+the wrong number of values fails like any arity mistake
+(`"onPad … _" takes 1 argument, but got 2`). Blanks only work as call
+arguments — not in operators, and never implicitly: `onPad pad` without the
+blank is still an error.
 
 ```
 sum [] = 0
@@ -243,29 +294,36 @@ dot n = circle (n * 30) 50 10
 ```
 
 **Expressions**: numbers, strings, `true` / `false`, arithmetic
-(`+ - * /`), comparison (`< > ==`), unary minus, and
-`if … then … else …` (an expression, always with both branches). `+` adds two
-numbers or joins two strings — the operands must be the same type; the other
-operators are numbers only. Unary minus binds looser than a function call, so
-`-abs x` means `-(abs x)`; write `f (-1)` to pass a negative argument.
+(`+ - * /` and `a mod b`, which binds like `*`), ordering (`< > <= >=`),
+equality `is` / `is not` (structural), membership `list contains value`,
+boolean `and` / `or`, unary minus, and `if … then … else …` (an expression,
+always with both branches). `+` adds two numbers or joins two strings — the
+operands must be the same type; the ordering comparisons are numbers only.
+`and` / `or` take boolean operands, bind looser than comparison
+(`0 <= x and x < 9` needs no parentheses, `and` binds tighter than `or`), and
+short-circuit — the right side is not evaluated when the left side already
+decides. `not` is a builtin function; `is not` is one two-word operator, so
+comparing against a negated value needs parentheses: `a is (not b)`.
 
 ```
 sign n = if n < 0 then -1 else 1
+inside x = 0 <= x and x <= 255
+moved a b = a is not b
 ```
 
 `abs n` gives the magnitude, `clamp value low high` keeps a number within a
 range, `min a b` / `max a b` pick the smaller or larger, `floor` and `round`
-snap to whole numbers, `mod a b` is the euclidean remainder (never negative),
+snap to whole numbers, `a mod b` is the euclidean remainder (never negative),
 `sin d` / `cos d` take degrees, and `sqrt` refuses negatives.
 
 **Numbers.** `floor n` rounds toward negative infinity. `sqrt n` needs `n >= 0`.
 Number literals must be finite; an excessively large literal is rejected
 instead of silently becoming `Infinity`.
-`mod a b` is the *euclidean* remainder — the result is always `0` or more, so
-`mod (-1) 4` is `3`, which is what you want when wrapping a position around the
+`a mod b` is the *euclidean* remainder — the result is always `0` or more, so
+`(-1) mod 4` is `3`, which is what you want when wrapping a position around the
 screen. `sin d` and `cos d` take *degrees*, so `sin 90` is `1`. `random lo hi`
-returns a float in `[lo, hi)` (so `lo` is possible, `hi` is not; `lo == hi`
-returns `lo`). It is the one impure builtin — for a whole number combine it with
+returns a float in `[lo, hi)` (so `lo` is possible, `hi` is not; equal bounds
+return `lo`). It is the one impure builtin — for a whole number combine it with
 `floor`, as in `floor (random 0 5)` for one of `0..4`.
 `range from to` advances by exactly 1, refuses bounds where floating-point
 precision cannot make that step, and creates at most 1,000,000 items.
@@ -349,10 +407,11 @@ console.
 ## Development
 
 ```sh
-bun test         # run the test suite
+bun run test     # run the test suite (vite-plus / Vitest)
 bun run check    # type-check (tsc, strict)
 bun run build    # bundle to dist/ (tsdown)
-bun run format   # lint & format (biome)
+bun run lint     # lint (vite-plus / Oxlint)
+bun run format   # format (vite-plus / Oxfmt)
 ```
 
 Architecture notes for working on the compiler live in

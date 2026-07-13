@@ -8,8 +8,10 @@
 <script type="text/lang" id="src">
 # pixel catch — click to move the pad, catch the falling pixels
 
+screen = 256
+
 freshGame =
-  { drops = [], pad = 112, t = 0, timer = 0, score = 0, missed = 0 }
+  { drops = [], pad = 112, timer = 0, score = 0, missed = 0 }
 
 init = freshGame
 
@@ -18,45 +20,30 @@ update (Tick dt) m =
 
 # ゲームオーバー中のクリックはリスタート
 update (Down x _) m =
-  if m.missed > 4 then freshGame else { m with pad = clamp (x - 16) 0 224 }
+  if m.missed > 4 then freshGame else { m with pad = clamp (x - 16) 0 (screen - 32) }
 
 update _ m = m
 
+# 1ティック: 落として、着地組を拾い分け、空中組だけ残す
 step dt m =
-  moved = fall dt m.drops
-  caught = countHits m.pad moved
-  lost = countMisses m.pad moved
-  clock = wrap (m.t + dt)
-  ticked = { m with drops = keep m.pad moved, t = clock, score = m.score + caught, missed = m.missed + lost, timer = m.timer + dt }
+  moved = map (glide dt _) m.drops
+  fallen = filter landed moved
+  caught = length (filter (onPad m.pad _) fallen)
+  lost = length fallen - caught
+  ticked = { m with drops = filter airborne moved, score = m.score + caught, missed = m.missed + lost, timer = m.timer + dt }
   if ticked.timer > 600 then spawn ticked else ticked
 
-wrap x = if x > 997 then x - 997 else x
-
 spawn m =
-  { m with drops = newDrop m.t m.score :: m.drops, timer = 0 }
+  { m with drops = newDrop 0 :: m.drops, timer = 0 }
 
-newDrop t score =
-  { x = modBy 31 (t * 37 + score * 13) * 8, y = -8, v = 60 + modBy 5 (t * 53) * 18 }
+# 引数なしの値は一度だけ計算されて乱数が凍結されるので、ダミー引数で関数にする
+newDrop _ =
+  { x = floor (random 0 31) * 8, y = -8, v = 60 + floor (random 0 5) * 18 }
 
-# 小さな正の数のための剰余。8刻みで引いて詰める
-modBy n x = if x < n then x else if x < n * 8 then modBy n (x - n) else modBy n (x - n * 8)
-
-fall dt [] = []
-fall dt (d :: rest) = { d with y = d.y + d.v * dt / 1000 } :: fall dt rest
-
-landed d = if d.y < 232 then false else true
-onPad pad d = if d.x + 8 < pad then false else if d.x > pad + 32 then false else true
-
-countHits pad [] = 0
-countHits pad (d :: rest) = scoreOf pad d + countHits pad rest
-scoreOf pad d = if landed d then if onPad pad d then 1 else 0 else 0
-
-countMisses pad [] = 0
-countMisses pad (d :: rest) = missOf pad d + countMisses pad rest
-missOf pad d = if landed d then if onPad pad d then 0 else 1 else 0
-
-keep pad [] = []
-keep pad (d :: rest) = if landed d then keep pad rest else d :: keep pad rest
+glide dt d = { d with y = d.y + d.v * dt / 1000 }
+landed d = d.y >= 232
+airborne d = not (landed d)
+onPad pad d = pad <= d.x + 8 and d.x <= pad + 32
 
 view m = if m.missed > 4 then endView m else playView m
 
@@ -73,10 +60,10 @@ playView m =
 
 # 落下は物理のまま、描画だけ8px格子にスナップしてドット絵を保つ
 drawDrop d = rect d.x (snap d.y) 8 8
-snap y = if y < 0 then -8 else y - modBy 8 y
+snap y = if y < 0 then -8 else y - y mod 8
 
 marks 0 = []
-marks n = rect (256 - n * 12) 8 8 8 :: marks (n - 1)
+marks n = rect (screen - n * 12) 8 8 8 :: marks (n - 1)
 
 # ドクロ + スコア。クリックでリスタート
 endView m =
@@ -86,9 +73,9 @@ endView m =
   clear "#1a0505"
   fill "#f8fafc"
   skull
-  text over ((256 - textWidth over) / 2) 152
-  text score ((256 - textWidth score) / 2) 164
-  text retry ((256 - textWidth retry) / 2) 184
+  text over ((screen - textWidth over) / 2) 152
+  text score ((screen - textWidth score) / 2) 164
+  text retry ((screen - textWidth retry) / 2) 184
 
 skull =
   rect 116 88 24 8

@@ -29,6 +29,118 @@ describe("parseExpression", () => {
     })
   })
 
+  test("binds or below and, and both below comparison", () => {
+    expect(parseExpression("a or 1 < x and x < 9")).toMatchObject({
+      kind: "binary",
+      operator: "or",
+      left: { kind: "name", name: "a" },
+      right: {
+        kind: "binary",
+        operator: "and",
+        left: { kind: "binary", operator: "<" },
+        right: { kind: "binary", operator: "<" },
+      },
+    })
+  })
+
+  test("and / or stop the argument list of a call", () => {
+    expect(parseExpression("landed d and onPad pad d")).toMatchObject({
+      kind: "binary",
+      operator: "and",
+      left: {
+        kind: "call",
+        callee: { kind: "name", name: "landed" },
+        args: [{ kind: "name", name: "d" }],
+      },
+      right: {
+        kind: "call",
+        callee: { kind: "name", name: "onPad" },
+        args: [
+          { kind: "name", name: "pad" },
+          { kind: "name", name: "d" },
+        ],
+      },
+    })
+  })
+
+  test("parses <= and >= at comparison precedence", () => {
+    expect(parseExpression("a + 1 <= b * 2")).toMatchObject({
+      kind: "binary",
+      operator: "<=",
+      left: { kind: "binary", operator: "+" },
+      right: { kind: "binary", operator: "*" },
+    })
+  })
+
+  test("parses is and the two-word is not", () => {
+    expect(parseExpression("nd is opp")).toMatchObject({
+      kind: "binary",
+      operator: "is",
+      left: { kind: "name", name: "nd" },
+      right: { kind: "name", name: "opp" },
+    })
+
+    expect(parseExpression("a is not b")).toMatchObject({
+      kind: "binary",
+      operator: "is not",
+      left: { kind: "name", name: "a" },
+      right: { kind: "name", name: "b" },
+    })
+
+    // 否定した値と比べたいときだけ括る
+    expect(parseExpression("a is (not b)")).toMatchObject({
+      kind: "binary",
+      operator: "is",
+      right: {
+        kind: "call",
+        callee: { kind: "name", name: "not" },
+        args: [{ kind: "name", name: "b" }],
+      },
+    })
+  })
+
+  test("parses contains and mod as infix words", () => {
+    expect(parseExpression("body contains c")).toMatchObject({
+      kind: "binary",
+      operator: "contains",
+      left: { kind: "name", name: "body" },
+      right: { kind: "name", name: "c" },
+    })
+
+    // 左に呼び出し、右に値。呼び出しの引数集めは中置語で止まる
+    expect(parseExpression("tailOf body contains nh")).toMatchObject({
+      kind: "binary",
+      operator: "contains",
+      left: { kind: "call", callee: { kind: "name", name: "tailOf" } },
+    })
+
+    // mod は * / と同じ強さで、+ より強い
+    expect(parseExpression("h.x + d.dx mod 16")).toMatchObject({
+      kind: "binary",
+      operator: "+",
+      right: { kind: "binary", operator: "mod" },
+    })
+  })
+
+  test("guides the prefix spelling of contains and mod", () => {
+    expect(() => parseExpression("contains c body")).toThrow(
+      'Write "list contains value" — "contains" goes between its operands',
+    )
+    expect(() => parseExpression("mod a b")).toThrow(
+      'Write "a mod b" — "mod" goes between its operands',
+    )
+  })
+
+  test("guides == and != and a comparison = toward is", () => {
+    expect(() => parseExpression("x == 1")).toThrow('Write "is" instead of "==" to compare values')
+    expect(() => parseExpression("x != 1")).toThrow(
+      'Write "is not" instead of "!=" to compare values',
+    )
+    expect(() => parseProgram("pick x = if x = 1 then 2 else 3")).toThrow(
+      'To compare values write "is" — "=" only defines a name',
+    )
+  })
+
   test("calls the result of a parenthesized call instead of merging arguments", () => {
     expect(parseExpression("(f x) y")).toMatchObject({
       kind: "call",
@@ -83,9 +195,9 @@ describe("parseExpression", () => {
   })
 
   test("parses if, records, updates and empty records", () => {
-    expect(parseExpression("if x == 1 then 2 else 3")).toMatchObject({
+    expect(parseExpression("if x is 1 then 2 else 3")).toMatchObject({
       kind: "if",
-      condition: { kind: "binary", operator: "==" },
+      condition: { kind: "binary", operator: "is" },
     })
 
     expect(parseExpression("{ x = 1, y = 2 }")).toMatchObject({
@@ -300,8 +412,8 @@ view m =
     }
   })
 
-  test("does not split on == or on = inside strings", () => {
-    expect(parseProgram("isOne x = if x == 1 then true else false").definitions).toHaveLength(1)
+  test("does not split on = inside strings", () => {
+    expect(parseProgram("isOne x = if x is 1 then true else false").definitions).toHaveLength(1)
 
     expect(parseProgram('f "a=b" = 1').definitions[0]).toMatchObject({
       kind: "function",
@@ -428,7 +540,27 @@ double x = x * 2 # doubled
     )
     expect(() => parseProgram("init = somethingElse")).toThrow('Unknown name "somethingElse"')
     expect(() => parseProgram("f m = { q with x = 1 }")).toThrow('Unknown name "q"')
-    expect(() => parseProgram("init = _")).toThrow('"_" can only be used as a pattern')
+    expect(() => parseProgram("init = _")).toThrow(
+      '"_" can only be a pattern or a blank argument in a call like "filter (onPad pad _) drops"',
+    )
+  })
+
+  test("blanks are legal only as direct call arguments", () => {
+    // 呼び出しの直接引数なら合法 (個数はアリティと一致していること)
+    expect(
+      parseProgram("onPad pad d = pad <= d and d <= pad + 32\nf pad = onPad pad _").definitions,
+    ).toHaveLength(2)
+
+    expect(() => parseProgram("v = _ + 1")).toThrow('"_" can only be a pattern or a blank')
+    expect(() => parseProgram("v = [_]")).toThrow('"_" can only be a pattern or a blank')
+    expect(() => parseProgram("v = { x = _ }")).toThrow('"_" can only be a pattern or a blank')
+    expect(() => parseProgram("f x = if _ then 1 else 2")).toThrow(
+      '"_" can only be a pattern or a blank',
+    )
+    // 空欄込みでも引数の総数はアリティに一致しなければならない
+    expect(() => parseProgram("add x y = x + y\ng = add _")).toThrow(
+      '"add" takes 2 arguments, but got 1',
+    )
   })
 
   test("rejects random inside a value definition", () => {
@@ -479,6 +611,29 @@ double x = x * 2 # doubled
     expect(parseProgram(update).definitions).toHaveLength(1)
   })
 
+  test("rejects a multi-expression body in update or init", () => {
+    expect(() => parseProgram("update (Tick dt) m =\n  circle 1 2 3\n  { m with x = 1 }")).toThrow(
+      '"update" must return one next model, but its body is 2 expressions — a body of several expressions becomes a list, which only "view" wants. Bind intermediate lines like "name = ..."',
+    )
+    expect(() => parseProgram('init =\n  clear "#000"\n  { x = 1 }')).toThrow(
+      '"init" must be one starting model, but its body is 2 expressions',
+    )
+    // 矢印は2つ目の式の行を指す
+    expect(() => parseProgram("update _ m =\n  m\n  m")).toThrow("Line 3")
+    // 束縛 + 複数式も同じく止まる
+    expect(() =>
+      parseProgram("update (Tick dt) m =\n  nx = m.x + 1\n  circle 1 2 3\n  { m with x = nx }"),
+    ).toThrow('"update" must return one next model')
+  })
+
+  test("allows single-result update bodies with or without bindings", () => {
+    const withBinding = "update (Tick dt) m =\n  nx = m.x + 1\n  { m with x = nx }"
+    expect(parseProgram(`init = { x = 1 }\n${withBinding}`).definitions).toHaveLength(2)
+    // view は今までどおり複数式がリストになる
+    const view = 'view m =\n  clear "#000"\n  circle 1 2 3'
+    expect(parseProgram(view).definitions).toHaveLength(1)
+  })
+
   test("rejects using a value before its definition", () => {
     expect(() => parseProgram("a = b\nb = 1")).toThrow('"b" (line 2) is used before it is defined')
     expect(() => parseProgram("a = a")).toThrow("is used before it is defined")
@@ -498,9 +653,7 @@ double x = x * 2 # doubled
     )
     expect(() => parseProgram('v = "hi" 1')).toThrow("Cannot call a string like a function")
     expect(() => parseProgram("v = true 1")).toThrow("Cannot call a boolean like a function")
-    expect(() => parseProgram("v = { x = 1 } 2")).toThrow(
-      "Cannot call a record like a function",
-    )
+    expect(() => parseProgram("v = { x = 1 } 2")).toThrow("Cannot call a record like a function")
     expect(() => parseProgram("v = (1 + 2) 3")).toThrow(
       "Cannot call the result of an operator like a function",
     )

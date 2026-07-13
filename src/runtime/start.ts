@@ -1,5 +1,6 @@
 import { CHAR_W, drawText, LINE_H } from "./font"
 import { down, press, release, tick as tickMessage } from "./messages"
+import { translateOverflow } from "./overflow"
 import { renderCommands } from "./render"
 import { show } from "./show"
 import {
@@ -108,8 +109,9 @@ export function start<Model>(
     try {
       return run()
     } catch (error) {
-      renderError(context, screen, error instanceof Error ? error.message : String(error))
-      throw error
+      const failure = translateOverflow(error) ?? error
+      renderError(context, screen, failure instanceof Error ? failure.message : String(failure))
+      throw failure
     }
   }
 

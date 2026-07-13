@@ -36,6 +36,9 @@ export type Pattern =
 
 export type Expression =
   | { kind: "name"; name: string; line: number; column: number }
+  // 呼び出しの引数に書く空欄 (_)。空欄を持つ呼び出しは「空欄が引数になる
+  // 関数」に評価される。呼び出しの直接引数の外では checker が拒否する
+  | { kind: "hole"; line: number; column: number }
   | { kind: "number"; value: number }
   | { kind: "string"; value: string }
   | { kind: "boolean"; value: boolean }
@@ -76,4 +79,37 @@ export type LocalBinding = {
 
 export function isConstructorName(name: string) {
   return /^[A-Z]/.test(name)
+}
+
+// 式の直接の子を評価順で返す。木を機械的に歩く処理 (名前収集・位置探索) が
+// ノード種別の列挙を繰り返さないための唯一の場所。新しい式を足したら
+// ここの網羅チェックが教えてくれる
+export function childrenOf(expression: Expression): Expression[] {
+  switch (expression.kind) {
+    case "name":
+    case "hole":
+    case "number":
+    case "string":
+    case "boolean":
+      return []
+    case "negate":
+      return [expression.operand]
+    case "call":
+      return [expression.callee, ...expression.args]
+    case "binary":
+      return [expression.left, expression.right]
+    case "if":
+      return [expression.condition, expression.thenBranch, expression.elseBranch]
+    case "record":
+      return expression.fields.map((field) => field.value)
+    case "update":
+      return [expression.base, ...expression.fields.map((field) => field.value)]
+    case "field":
+      return [expression.target]
+    case "sequence":
+    case "list":
+      return expression.items
+    case "block":
+      return [...expression.bindings.map((binding) => binding.value), expression.result]
+  }
 }

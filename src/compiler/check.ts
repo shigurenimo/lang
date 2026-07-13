@@ -1,8 +1,9 @@
 import { builtinNames, builtins } from "../runtime/builtins"
 import { show } from "../runtime/show"
 import type { Expression, FunctionDefinition, Pattern, Program } from "./ast"
-import { isConstructorName } from "./ast"
+import { childrenOf, isConstructorName } from "./ast"
 import { CompileError, type Position } from "./error"
+import { suggest } from "./suggest"
 
 type Context = {
   scope: Set<string>
@@ -39,6 +40,9 @@ export function checkProgram(program: Program): void {
   for (const definition of program.definitions) {
     if (definition.kind === "value") {
       checkScreen(definition.name, definition.body, definition.line)
+      if (definition.name === "init") {
+        checkSingleResult("init", definition.body, definition.line)
+      }
       checkExpression(definition.body, {
         scope: new Set([...functions, ...defined]),
         locals: new Set(),
@@ -53,6 +57,9 @@ export function checkProgram(program: Program): void {
     }
 
     for (const clause of definition.clauses) {
+      if (definition.name === "update") {
+        checkSingleResult("update", clause.body, clause.line)
+      }
       const locals = new Set<string>()
       for (const pattern of clause.patterns) {
         collectBindings(pattern, locals)
@@ -108,69 +115,32 @@ function valuesReachedBy(
   return reached
 }
 
-// 式の中で参照される名前を集める (ローカル束縛は除く)
+// 式の中で参照される名前を集める (ローカル束縛は除く)。名前とスコープを
+// 増やすブロック以外は childrenOf の機械的な再帰で足りる
 function collectNameReferences(
   expression: Expression,
   locals: Set<string>,
   out: Set<string>,
 ): void {
-  switch (expression.kind) {
-    case "name":
-      if (!locals.has(expression.name)) {
-        out.add(expression.name)
-      }
-      return
-    case "number":
-    case "string":
-    case "boolean":
-      return
-    case "negate":
-      collectNameReferences(expression.operand, locals, out)
-      return
-    case "call":
-      collectNameReferences(expression.callee, locals, out)
-      for (const argument of expression.args) {
-        collectNameReferences(argument, locals, out)
-      }
-      return
-    case "binary":
-      collectNameReferences(expression.left, locals, out)
-      collectNameReferences(expression.right, locals, out)
-      return
-    case "if":
-      collectNameReferences(expression.condition, locals, out)
-      collectNameReferences(expression.thenBranch, locals, out)
-      collectNameReferences(expression.elseBranch, locals, out)
-      return
-    case "record":
-      for (const field of expression.fields) {
-        collectNameReferences(field.value, locals, out)
-      }
-      return
-    case "update":
-      collectNameReferences(expression.base, locals, out)
-      for (const field of expression.fields) {
-        collectNameReferences(field.value, locals, out)
-      }
-      return
-    case "field":
-      collectNameReferences(expression.target, locals, out)
-      return
-    case "sequence":
-    case "list":
-      for (const item of expression.items) {
-        collectNameReferences(item, locals, out)
-      }
-      return
-    case "block": {
-      const extended = new Set(locals)
-      for (const binding of expression.bindings) {
-        collectNameReferences(binding.value, extended, out)
-        extended.add(binding.name)
-      }
-      collectNameReferences(expression.result, extended, out)
-      return
+  if (expression.kind === "name") {
+    if (!locals.has(expression.name)) {
+      out.add(expression.name)
     }
+    return
+  }
+
+  if (expression.kind === "block") {
+    const extended = new Set(locals)
+    for (const binding of expression.bindings) {
+      collectNameReferences(binding.value, extended, out)
+      extended.add(binding.name)
+    }
+    collectNameReferences(expression.result, extended, out)
+    return
+  }
+
+  for (const child of childrenOf(expression)) {
+    collectNameReferences(child, locals, out)
   }
 }
 
@@ -193,10 +163,18 @@ function checkExpression(expression: Expression, context: Context): void {
         checkArity(expression.callee, expression.args.length, context)
         checkFrozenRandom(expression.callee, context)
       }
+      // 空欄 (_) は呼び出しの直接引数としてだけ合法。ここで再帰を跳ばす
       for (const argument of expression.args) {
-        checkExpression(argument, context)
+        if (argument.kind !== "hole") {
+          checkExpression(argument, context)
+        }
       }
       return
+    case "hole":
+      throw new CompileError(
+        '"_" can only be a pattern or a blank argument in a call like "filter (onPad pad _) drops"',
+        expression,
+      )
     case "binary":
       checkExpression(expression.left, context)
       checkExpression(expression.right, context)
@@ -247,6 +225,46 @@ function checkExpression(expression: Expression, context: Context): void {
   }
 }
 
+// 複数式のボディは「リストになる」— それが欲しいのは view だけ。update や
+// init で書くと次のモデルが黙ってリストになり、エラーが1フレーム遅れて別の
+// 場所で出る。ここで止めて余分な行を指す
+function checkSingleResult(name: string, body: Expression, line: number): void {
+  const items =
+    body.kind === "sequence"
+      ? body.items
+      : body.kind === "block" && body.result.kind === "sequence"
+        ? body.result.items
+        : null
+  if (items === null) {
+    return
+  }
+  const what = name === "init" ? "be one starting model" : "return one next model"
+  throw new CompileError(
+    `"${name}" must ${what}, but its body is ${items.length} expressions — a body of several expressions becomes a list, which only "view" wants. Bind intermediate lines like "name = ..."`,
+    firstPosition(items[1]!) ?? { line, column: 1 },
+  )
+}
+
+// 式の中で位置を持つ最初のノード。エラーの矢印を余分な行に向けるための最善努力
+function firstPosition(expression: Expression): Position | null {
+  if (expression.kind === "name" || expression.kind === "hole" || expression.kind === "call") {
+    return { line: expression.line, column: expression.column }
+  }
+
+  if (expression.kind === "block" && expression.bindings.length > 0) {
+    const binding = expression.bindings[0]!
+    return { line: binding.line, column: binding.column }
+  }
+
+  for (const child of childrenOf(expression)) {
+    const position = firstPosition(child)
+    if (position !== null) {
+      return position
+    }
+  }
+  return null
+}
+
 // screen の宣言がリテラルなら、ロード時ガードを待たずここで弾く (安く静的に
 // できるものは静的に)。式の場合は何もせず start() の実行時ガードに委ねる
 function checkScreen(name: string, body: Expression, line: number): void {
@@ -277,10 +295,6 @@ function screenLiteral(body: Expression): { value: number | string | boolean } |
 }
 
 function checkName(name: string, position: Position, context: Context): void {
-  if (name === "_") {
-    throw new CompileError('"_" can only be used as a pattern', position)
-  }
-
   if (builtinNames.has(name) || isConstructorName(name) || context.scope.has(name)) {
     checkLoadTimeReach(name, position, context)
     return
@@ -413,37 +427,4 @@ function collectBindings(pattern: Pattern, names: Set<string>): void {
     collectBindings(pattern.head, names)
     collectBindings(pattern.tail, names)
   }
-}
-
-function suggest(name: string, scope: Set<string>): string {
-  let best: string | undefined
-  let bestDistance = 3
-
-  for (const candidate of [...scope, ...builtinNames]) {
-    const d = distance(name, candidate)
-    if (d < bestDistance) {
-      bestDistance = d
-      best = candidate
-    }
-  }
-
-  return best === undefined ? "" : `. Did you mean "${best}"?`
-}
-
-function distance(a: string, b: string): number {
-  if (Math.abs(a.length - b.length) > 2) {
-    return 3
-  }
-
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
-  for (let i = 1; i <= a.length; i += 1) {
-    const next = [i]
-    for (let j = 1; j <= b.length; j += 1) {
-      next.push(
-        Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)),
-      )
-    }
-    row = next
-  }
-  return row[b.length]!
 }

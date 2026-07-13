@@ -8,6 +8,8 @@
 <script type="text/lang" id="src">
 # click to move the paddle, keep the ball in the air
 
+screen = 256
+
 freshGame =
   { ball = { x = 128, y = 64, vx = 90, vy = 104 }, paddle = 100, score = 0, lives = 3 }
 
@@ -27,7 +29,7 @@ step b m =
 missOrHit b m =
   if onPaddle b m.paddle then { m with score = m.score + 1, ball = reflect b } else { m with lives = m.lives - 1, ball = b }
 
-onPaddle b paddle = if b.x < paddle then false else if b.x > paddle + 56 then false else true
+onPaddle b paddle = paddle <= b.x and b.x <= paddle + 56
 
 reflect b = { b with vy = -abs b.vy, y = 234 }
 
@@ -57,7 +59,7 @@ playView m =
   pips m.lives
 
 pips 0 = []
-pips n = rect (256 - n * 12) 6 8 8 :: pips (n - 1)
+pips n = rect (screen - n * 12) 6 8 8 :: pips (n - 1)
 
 gameOverView m =
   over = "game over"
@@ -66,9 +68,9 @@ gameOverView m =
   clear "#1c0a12"
   fill "#f8fafc"
   skull
-  text over ((256 - textWidth over) / 2) 152
-  text score ((256 - textWidth score) / 2) 164
-  text retry ((256 - textWidth retry) / 2) 184
+  text over ((screen - textWidth over) / 2) 152
+  text score ((screen - textWidth score) / 2) 164
+  text retry ((screen - textWidth retry) / 2) 184
 
 skull =
   rect 116 88 24 8

@@ -23,6 +23,7 @@ export {
   max,
   min,
   mod,
+  not,
   random,
   range,
   rect,

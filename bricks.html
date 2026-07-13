@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #000; }
+  canvas { width: 100%; max-width: 512px; display: block; image-rendering: pixelated; }
+</style>
+<canvas id="c" width="256" height="256"></canvas>
+<script type="text/lang" id="src">
+# bricks — arrow keys (or a / d) move the paddle, knock out every brick
+
+screen = 256
+
+# ボールの初期値はいつも同じ。レコードは不変なので使い回して安全
+newBall = { x = 128, y = 180, vx = 70, vy = -90 }
+
+freshGame =
+  { ball = newBall, pad = 104, dir = 0, bricks = wall 0 0, score = 0, lives = 3 }
+
+init = freshGame
+
+# 8列x5段のブロックの壁。列を進め、右端で次の段に折り返す再帰
+wall 8 row = if row is 4 then [] else wall 0 (row + 1)
+wall col row = { x = col * 30 + 9, y = row * 14 + 32, row = row } :: wall (col + 1) row
+
+update (Press "left") m = { m with dir = -1 }
+update (Press "a") m = { m with dir = -1 }
+update (Press "right") m = { m with dir = 1 }
+update (Press "d") m = { m with dir = 1 }
+update (Press _) m = m
+update (Release _) m = { m with dir = 0 }
+update (Down _ _) m = if finished m then freshGame else m
+update (Tick dt) m = if finished m then m else step dt m
+
+finished m = m.lives is 0 or length m.bricks is 0
+
+step dt m =
+  pad = clamp (m.pad + m.dir * 170 * dt / 1000) 0 (screen - 48)
+  ball = bounceWalls (fly dt m.ball)
+  if ball.y - 4 > screen then loseBall { m with pad = pad } else settle { m with pad = pad, ball = ball }
+
+fly dt b = { b with x = b.x + b.vx * dt / 1000, y = b.y + b.vy * dt / 1000 }
+
+# 左右の壁と天井。向きごとに abs で反射するので、めり込んでも震えない
+bounceWalls b =
+  vx = if b.x < 4 then abs b.vx else if b.x > 252 then -abs b.vx else b.vx
+  vy = if b.y < 4 then abs b.vy else b.vy
+  { b with vx = vx, vy = vy }
+
+loseBall m = { m with lives = m.lives - 1, ball = newBall }
+
+settle m =
+  b = padBounce m.ball m.pad
+  left = filter (outlives b _) m.bricks
+  hit = length m.bricks - length left
+  { m with ball = if hit > 0 then flipY b else b, bricks = left, score = m.score + hit }
+
+# パドルに当たったら上向きに反射し、当たった位置で角度をつける
+padBounce b pad =
+  if catches b pad then { b with vy = -abs b.vy, vx = clamp ((b.x - pad - 24) * 6) (-160) 160 } else b
+
+catches b pad =
+  falling = b.vy > 0 and b.y + 4 >= 240 and b.y + 4 <= 248
+  falling and pad <= b.x + 4 and b.x - 4 <= pad + 48
+
+flipY b = { b with vy = -b.vy }
+
+# ボールに当たっていないブロックだけが生き残る
+outlives b k = not (hits b k)
+
+hits b k = b.x + 4 >= k.x and b.x - 4 <= k.x + 28 and b.y + 4 >= k.y and b.y - 4 <= k.y + 10
+
+view m =
+  if m.lives is 0 then endView m else if length m.bricks is 0 then winView m else playView m
+
+playView m =
+  clear "#0f172a"
+  map drawBrick m.bricks
+  fill "#f8fafc"
+  rect m.pad 240 48 6
+  fill "#e2e8f0"
+  circle m.ball.x m.ball.y 4
+  fill "#94a3b8"
+  text ("score " + toText m.score) 6 6
+  fill "#f43f5e"
+  pips m.lives
+
+drawBrick k = [fill (rowColor k.row), rect k.x k.y 28 10]
+
+rowColor 0 = "#f87171"
+rowColor 1 = "#fb923c"
+rowColor 2 = "#facc15"
+rowColor 3 = "#4ade80"
+rowColor _ = "#38bdf8"
+
+pips 0 = []
+pips n = rect (screen - n * 12) 6 8 8 :: pips (n - 1)
+
+# ドクロ + スコア。クリックでリスタート
+endView m =
+  over = "game over"
+  score = "score " + toText m.score
+  retry = "click to retry"
+  clear "#1a0505"
+  fill "#f8fafc"
+  skull
+  text over ((screen - textWidth over) / 2) 152
+  text score ((screen - textWidth score) / 2) 164
+  text retry ((screen - textWidth retry) / 2) 184
+
+winView m =
+  done = "you win"
+  score = "score " + toText m.score
+  retry = "click to retry"
+  clear "#022c22"
+  fill "#f8fafc"
+  text done ((screen - textWidth done) / 2) 110
+  text score ((screen - textWidth score) / 2) 130
+  text retry ((screen - textWidth retry) / 2) 150
+
+skull =
+  rect 116 88 24 8
+  rect 108 96 40 8
+  rect 108 104 8 8
+  rect 124 104 8 8
+  rect 140 104 8 8
+  rect 108 112 40 8
+  rect 116 120 8 8
+  rect 132 120 8 8
+</script>
+<script type="module">
+  import { evaluate, start } from './dist/index.mjs'
+
+  const source = document.getElementById('src').textContent
+  const program = evaluate(source)
+  start(document.getElementById('c'), program, { pointer: true, animate: true })
+</script>

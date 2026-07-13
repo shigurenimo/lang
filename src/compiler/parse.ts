@@ -124,35 +124,73 @@ function parseIf(state: State): Expression {
 }
 
 const precedence: Record<string, number> = {
-  "==": 1,
-  "<": 1,
-  ">": 1,
-  "::": 2,
-  "+": 3,
-  "-": 3,
-  "*": 4,
-  "/": 4,
+  or: 1,
+  and: 2,
+  is: 3,
+  contains: 3,
+  "<": 3,
+  ">": 3,
+  "<=": 3,
+  ">=": 3,
+  "::": 4,
+  "+": 5,
+  "-": 5,
+  "*": 6,
+  "/": 6,
+  mod: 6,
+}
+
+// 二項演算子は記号 ("+" など) とキーワード ("and" / "or" / "is") の両方がある
+function binaryOperator(state: State): string | null {
+  const token = peek(state)
+  if (token === undefined) {
+    return null
+  }
+  // 他言語の癖への誘導。この言語の比較は "is" / "is not"。式の続きの位置に
+  // 現れる "=" も比較のつもりなので同じく誘導する (定義や束縛の "=" は
+  // 式を読む前に消費されていて、ここには来ない)
+  if (token.type === "symbol" && token.value === "==") {
+    throw new CompileError('Write "is" instead of "==" to compare values', token)
+  }
+  if (token.type === "symbol" && token.value === "!=") {
+    throw new CompileError('Write "is not" instead of "!=" to compare values', token)
+  }
+  if (token.type === "symbol" && token.value === "=") {
+    throw new CompileError('To compare values write "is" — "=" only defines a name', token)
+  }
+  if (token.type === "symbol" || token.type === "keyword") {
+    return precedence[token.value] === undefined ? null : token.value
+  }
+  return null
 }
 
 function parseBinary(state: State, minPrecedence: number): Expression {
   let left = parseCall(state)
 
   while (true) {
-    const token = peek(state)
-    if (token?.type !== "symbol") {
+    let operator = binaryOperator(state)
+    if (operator === null) {
       break
     }
 
-    const current = precedence[token.value]
-    if (current === undefined || current < minPrecedence) {
+    const current = precedence[operator]!
+    if (current < minPrecedence) {
       break
     }
 
     advance(state)
+    // "is not" は2語で1つの演算子。"a is not b" は不等、否定の値が右に
+    // 欲しいときだけ "a is (not b)" と括る
+    const next = peek(state)
+    if (operator === "is" && next?.type === "identifier" && next.value === "not") {
+      advance(state)
+      operator = "is not"
+    }
+
     // "::" は右結合 (1 :: 2 :: rest)。それ以外は左結合
-    const nextMin = token.value === "::" ? current : current + 1
+    const nextMin = operator === "::" ? current : current + 1
     const right = parseBinary(state, nextMin)
-    left = { kind: "binary", operator: token.value, left, right }
+    left = { kind: "binary", operator, left, right }
   }
 
   return left
@@ -200,6 +238,9 @@ function parsePrimary(state: State): Expression {
   advance(state)
 
   if (token.type === "identifier") {
+    if (token.value === "_") {
+      return { kind: "hole", line: token.line, column: token.column }
+    }
     return {
       kind: "name",
       name: token.value,
@@ -218,6 +259,17 @@ function parsePrimary(state: State): Expression {
 
   if (token.type === "keyword" && (token.value === "true" || token.value === "false")) {
     return { kind: "boolean", value: token.value === "true" }
+  }
+
+  // 中置語を前置で書いたときの誘導 (contains value list 時代の癖)
+  if (token.type === "keyword" && token.value === "contains") {
+    throw new CompileError(
+      'Write "list contains value" — "contains" goes between its operands',
+      token,
+    )
+  }
+  if (token.type === "keyword" && token.value === "mod") {
+    throw new CompileError('Write "a mod b" — "mod" goes between its operands', token)
   }
 
   if (token.type === "symbol") {

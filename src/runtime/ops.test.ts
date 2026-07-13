@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 
 import { ctor } from "./builtins"
-import { add, cond, cons, div, eq, field, gt, lt, mul, neg, sub, update } from "./ops"
+import { add, bool, cond, cons, div, eq, field, ge, gt, le, lt, mul, neg, sub, update } from "./ops"
 
 describe("arithmetic guards", () => {
   test("compute on numbers", () => {
@@ -11,12 +11,18 @@ describe("arithmetic guards", () => {
     expect(div(9, 3)).toBe(3)
     expect(lt(1, 2)).toBe(true)
     expect(gt(1, 2)).toBe(false)
+    expect(le(2, 2)).toBe(true)
+    expect(le(3, 2)).toBe(false)
+    expect(ge(2, 2)).toBe(true)
+    expect(ge(1, 2)).toBe(false)
     expect(neg(5)).toBe(-5)
   })
 
   test("reject non-numbers with the offending value", () => {
     expect(() => sub(1, ctor("Tick", 16))).toThrow('"-" expects numbers, but got (Tick 16)')
     expect(() => lt(true, 1)).toThrow('"<" expects numbers, but got true')
+    expect(() => le("a", 1)).toThrow('"<=" expects numbers, but got "a"')
+    expect(() => ge(1, "b")).toThrow('">=" expects numbers, but got "b"')
     expect(() => neg("a")).toThrow('"-" expects a number, but got "a"')
   })
 
@@ -57,6 +63,15 @@ describe("cond", () => {
   })
 })
 
+describe("bool", () => {
+  test("guards and / or operands with the operator name", () => {
+    expect(bool("and", true)).toBe(true)
+    expect(bool("or", false)).toBe(false)
+    expect(() => bool("and", 1)).toThrow('"and" expects true or false, but got 1')
+    expect(() => bool("or", "yes")).toThrow('"or" expects true or false, but got "yes"')
+  })
+})
+
 describe("eq", () => {
   test("compares records and tagged values structurally", () => {
     expect(eq(1, 1)).toBe(true)
@@ -74,14 +89,17 @@ describe("eq", () => {
   test("returns false across types and rejects functions", () => {
     expect(eq(1, "1")).toBe(false)
     expect(eq({ x: 1 }, ctor("X", 1))).toBe(false)
-    expect(() => eq(() => 1, 1)).toThrow('"==" cannot compare functions')
-    expect(() => eq([1, () => 1], [2, () => 1])).toThrow('"==" cannot compare functions')
+    expect(() => eq(() => 1, 1)).toThrow('"is" cannot compare functions')
+    expect(() => eq([1, () => 1], [2, () => 1])).toThrow('"is" cannot compare functions')
     expect(() => eq({ x: 1, f: () => 1 }, { x: 2, f: () => 1 })).toThrow(
-      '"==" cannot compare functions',
+      '"is" cannot compare functions',
     )
-    expect(() => eq(ctor("Wrap", 1, () => 1), ctor("Wrap", 2, () => 1))).toThrow(
-      '"==" cannot compare functions',
-    )
+    expect(() =>
+      eq(
+        ctor("Wrap", 1, () => 1),
+        ctor("Wrap", 2, () => 1),
+      ),
+    ).toThrow('"is" cannot compare functions')
   })
 
   test("compares cyclic JS values without overflowing the stack", () => {
@@ -101,7 +119,7 @@ describe("eq", () => {
     expect(eq(leftList, rightList)).toBe(true)
 
     left.f = () => 1
-    expect(() => eq(left, right)).toThrow('"==" cannot compare functions')
+    expect(() => eq(left, right)).toThrow('"is" cannot compare functions')
   })
 })
 

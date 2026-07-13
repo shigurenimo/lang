@@ -33,15 +33,11 @@ row t r 0 = []
 row t r c = dot t r c :: row t r (c - 1)
 
 dot t r c =
-  phase = modBy 256 (t + (r + c) * 18)
-  s = 1 + whole (tri phase / 40)
+  phase = (t + (r + c) * 18) mod 256
+  s = 1 + floor (tri phase / 40)
   rect (c * 14 + 1 - s) (r * 14 + 1 - s) (s * 2) (s * 2)
 
 tri x = 128 - abs (x - 128)
-
-# 整数に切り下げてサブピクセルの滲みを避ける
-whole x = x - modBy 1 x
-modBy n x = if x < n then x else if x < n * 8 then modBy n (x - n) else modBy n (x - n * 8)
 </script>
 <script type="module">
   import { evaluate, start } from './dist/index.mjs'

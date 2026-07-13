@@ -34,7 +34,7 @@ update (Tick dt) m = if m.dead then m else tickAlive dt m
 turn m dx dy =
   nd = { dx = dx, dy = dy }
   opp = { dx = -m.dir.dx, dy = -m.dir.dy }
-  if nd == opp then m else { m with pending = nd }
+  if nd is opp then m else { m with pending = nd }
 
 tickAlive dt m =
   t = m.timer + dt
@@ -43,11 +43,11 @@ tickAlive dt m =
 stepGame m =
   d = m.pending
   h = headOf m.body
-  nh = { x = mod (h.x + d.dx) 16, y = mod (h.y + d.dy) 16 }
-  eats = nh == m.food
+  nh = { x = (h.x + d.dx) mod 16, y = (h.y + d.dy) mod 16 }
+  eats = nh is m.food
   grown = nh :: m.body
   newBody = if eats then grown else dropLast grown
-  if contains nh (tailOf newBody) then { m with dead = true, dir = d } else advance m d newBody eats
+  if tailOf newBody contains nh then { m with dead = true, dir = d } else advance m d newBody eats
 
 advance m d newBody eats =
   newFood = if eats then spawnFood newBody else m.food
@@ -60,7 +60,7 @@ spawnFood body = tryFood body 30
 tryFood body 0 = randomCell 0
 tryFood body n =
   c = randomCell 0
-  if contains c body then tryFood body (n - 1) else c
+  if body contains c then tryFood body (n - 1) else c
 
 # 引数なしの値だとトップレベル const として一度だけ評価され、random が固定
 # されてしまう。ダミー引数を取って関数にし、呼び出すたびに再評価させる
@@ -102,9 +102,9 @@ endView m =
   clear "#1a0505"
   fill "#f8fafc"
   skull
-  text over ((128 - textWidth over) / 2) 74
-  text score ((128 - textWidth score) / 2) 84
-  text retry ((128 - textWidth retry) / 2) 96
+  text over ((screen - textWidth over) / 2) 74
+  text score ((screen - textWidth score) / 2) 84
+  text retry ((screen - textWidth retry) / 2) 96
 
 skull =
   rect 52 28 24 8

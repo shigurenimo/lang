@@ -42,6 +42,7 @@ const games = [
   "catch.html",
   "wave.html",
   "snake.html",
+  "bricks.html",
   "playground.html",
 ]
 
@@ -88,6 +89,7 @@ describe("game-over centering", () => {
     { file: "paddle.html", view: "gameOverView", screen: 256 },
     { file: "catch.html", view: "endView", screen: 256 },
     { file: "snake.html", view: "endView", screen: 128 },
+    { file: "bricks.html", view: "endView", screen: 256 },
   ]
 
   for (const { file, view, screen } of cases) {

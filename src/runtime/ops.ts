@@ -41,6 +41,14 @@ export function gt(left: unknown, right: unknown): boolean {
   return num(">", left) > num(">", right)
 }
 
+export function le(left: unknown, right: unknown): boolean {
+  return num("<=", left) <= num("<=", right)
+}
+
+export function ge(left: unknown, right: unknown): boolean {
+  return num(">=", left) >= num(">=", right)
+}
+
 export function neg(value: unknown): number {
   if (typeof value !== "number") {
     const hint =
@@ -53,18 +61,28 @@ export function neg(value: unknown): number {
 }
 
 export function cond(value: unknown): boolean {
+  return bool("if", value)
+}
+
+// "if" と "and" / "or" のオペランドが共有するブールガード。短絡のため
+// "and" / "or" は式単位でこれを通す (生成コードは && / || のまま)
+export function bool(name: string, value: unknown): boolean {
   if (typeof value !== "boolean") {
-    throw new Error(`"if" expects true or false, but got ${show(value)}`)
+    throw new Error(`"${name}" expects true or false, but got ${show(value)}`)
   }
   return value
 }
 
 export function eq(left: unknown, right: unknown): boolean {
   if (containsFunction(left) || containsFunction(right)) {
-    throw new Error('"==" cannot compare functions')
+    throw new Error('"is" cannot compare functions')
   }
 
   return eqComparable(left, right, new WeakMap())
+}
+
+export function ne(left: unknown, right: unknown): boolean {
+  return !eq(left, right)
 }
 
 function eqComparable(

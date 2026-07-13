@@ -224,13 +224,13 @@ describe("map / filter", () => {
 
 describe("contains", () => {
   test("finds values by structural equality", () => {
-    expect(contains(1, [3, 1, 2])).toBe(true)
-    expect(contains({ x: 1 }, [{ x: 2 }, { x: 1 }])).toBe(true)
-    expect(contains(ctor("Just", 1), [ctor("Just", 1)])).toBe(true)
-    expect(contains(5, [])).toBe(false)
-    expect(() => contains(1, 2 as never)).toThrow('"contains" expects a list, but got 2')
-    expect(() => contains(() => 1, [])).toThrow('"==" cannot compare functions')
-    expect(() => contains(1, [1, () => 1])).toThrow('"==" cannot compare functions')
+    expect(contains([3, 1, 2], 1)).toBe(true)
+    expect(contains([{ x: 2 }, { x: 1 }], { x: 1 })).toBe(true)
+    expect(contains([ctor("Just", 1)], ctor("Just", 1))).toBe(true)
+    expect(contains([], 5)).toBe(false)
+    expect(() => contains(2 as never, 1)).toThrow('"contains" expects a list, but got 2')
+    expect(() => contains([], () => 1)).toThrow('"is" cannot compare functions')
+    expect(() => contains([1, () => 1], 1)).toThrow('"is" cannot compare functions')
   })
 })
 

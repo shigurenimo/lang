@@ -75,11 +75,39 @@ describe("tokenize", () => {
     ])
   })
 
-  test("tokenizes == as a single symbol", () => {
+  // "==" と "!=" は言語に無いが、"is" への誘導エラーのために1トークンで読む
+  test("tokenizes == and != as single symbols", () => {
     expect(kinds("x == 1")).toEqual([
       ["identifier", "x"],
       ["symbol", "=="],
       ["number", 1],
+    ])
+    expect(kinds("x != 1")).toEqual([
+      ["identifier", "x"],
+      ["symbol", "!="],
+      ["number", 1],
+    ])
+  })
+
+  test("tokenizes <= and >= as single symbols", () => {
+    expect(kinds("a <= b >= c")).toEqual([
+      ["identifier", "a"],
+      ["symbol", "<="],
+      ["identifier", "b"],
+      ["symbol", ">="],
+      ["identifier", "c"],
+    ])
+  })
+
+  test("tokenizes and / or / is as keywords", () => {
+    expect(kinds("a and b or c is d")).toEqual([
+      ["identifier", "a"],
+      ["keyword", "and"],
+      ["identifier", "b"],
+      ["keyword", "or"],
+      ["identifier", "c"],
+      ["keyword", "is"],
+      ["identifier", "d"],
     ])
   })
 

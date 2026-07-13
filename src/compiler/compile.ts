@@ -1,4 +1,5 @@
 import { beginDefiningValues, builtinNames, builtins, endDefiningValues } from "../runtime/builtins"
+import { translateOverflow } from "../runtime/overflow"
 import type {
   Definition,
   Expression,
@@ -42,6 +43,8 @@ export function evaluateFactory(factorySource: string, runtime: typeof builtins 
   beginDefiningValues()
   try {
     return factory(runtime)
+  } catch (error) {
+    throw translateOverflow(error) ?? error
   } finally {
     endDefiningValues()
   }
@@ -127,7 +130,7 @@ export function compileExpression(expression: Expression): string {
     case "call":
       return compileCall(expression)
     case "binary":
-      return `runtime.${operatorFunctions[expression.operator]}(${compileExpression(expression.left)}, ${compileExpression(expression.right)})`
+      return compileBinary(expression)
     case "if":
       return `(runtime.cond(${compileExpression(expression.condition)}) ? ${compileExpression(expression.thenBranch)} : ${compileExpression(expression.elseBranch)})`
     case "record":
@@ -141,6 +144,10 @@ export function compileExpression(expression: Expression): string {
       return `[${expression.items.map(compileExpression).join(", ")}]`
     case "block":
       return `(() => {\n${compileBindings(expression.bindings)}return ${compileExpression(expression.result)};\n})()`
+    case "hole":
+      // checker が呼び出しの直接引数以外を拒否し、引数の空欄は compileCall
+      // が消費するので、ここには来ない
+      throw new Error('unreachable: "_" outside a call survived the checker')
   }
 }
 
@@ -169,7 +176,27 @@ const operatorFunctions: Record<string, string> = {
   "/": "div",
   "<": "lt",
   ">": "gt",
-  "==": "eq",
+  "<=": "le",
+  ">=": "ge",
+  is: "eq",
+  "is not": "ne",
+  contains: "contains",
+  mod: "mod",
+}
+
+function compileBinary(expression: Extract<Expression, { kind: "binary" }>): string {
+  const left = compileExpression(expression.left)
+  const right = compileExpression(expression.right)
+
+  // "and" / "or" は短絡するので関数呼び出しにできない。素の && / || に
+  // 落とし、両側を bool ガードで包んで型違いだけ止める
+  if (expression.operator === "and" || expression.operator === "or") {
+    const jsOperator = expression.operator === "and" ? "&&" : "||"
+    const name = JSON.stringify(expression.operator)
+    return `(runtime.bool(${name}, ${left}) ${jsOperator} runtime.bool(${name}, ${right}))`
+  }
+
+  return `runtime.${operatorFunctions[expression.operator]}(${left}, ${right})`
 }
 
 function compileFields(fields: { name: string; value: Expression }[]) {
@@ -180,6 +207,10 @@ function compileFields(fields: { name: string; value: Expression }[]) {
 
 function compileCall(expression: Extract<Expression, { kind: "call" }>) {
   const { callee, args } = expression
+
+  if (args.some((argument) => argument.kind === "hole")) {
+    return compileHoledCall(expression)
+  }
 
   if (callee.kind === "name" && isConstructorName(callee.name)) {
     const rest = args.length === 0 ? "" : `, ${args.map(compileExpression).join(", ")}`
@@ -195,6 +226,56 @@ function compileCall(expression: Extract<Expression, { kind: "call" }>) {
   // 呼び出し先が本当に関数かは実行時にしか分からない (値やフィールドに
   // 数が入っているかもしれない)。callable が読めるメッセージで止める
   return `runtime.callable(${compileExpression(callee)}, ${JSON.stringify(calleeLabel(callee))})(${compiledArgs})`
+}
+
+// 空欄 (_) を持つ呼び出しは「空欄を引数に取る関数」になる。固定引数と
+// 呼び出し先は関数を作った瞬間に一度だけ評価し、withArity で包むので
+// 空欄の数と違う個数で呼べば今までどおり大声で止まる
+function compileHoledCall(expression: Extract<Expression, { kind: "call" }>) {
+  const { callee, args } = expression
+
+  const fixedParams: string[] = []
+  const fixedValues: string[] = []
+  const holeParams: string[] = []
+  const callArgs = args.map((argument, index) => {
+    if (argument.kind === "hole") {
+      const hole = `$h${index}`
+      holeParams.push(hole)
+      return hole
+    }
+    const fixed = `$f${index}`
+    fixedParams.push(fixed)
+    fixedValues.push(compileExpression(argument))
+    return fixed
+  })
+
+  const label = holedLabel(expression)
+  let call: string
+
+  if (callee.kind === "name" && isConstructorName(callee.name)) {
+    call = `runtime.ctor(${JSON.stringify(callee.name)}, ${callArgs.join(", ")})`
+  } else if (callee.kind === "name" && builtinNames.has(callee.name)) {
+    call = `runtime.${callee.name}(${callArgs.join(", ")})`
+  } else {
+    fixedParams.unshift("$callee")
+    fixedValues.unshift(
+      `runtime.callable(${compileExpression(callee)}, ${JSON.stringify(calleeLabel(callee))})`,
+    )
+    call = `$callee(${callArgs.join(", ")})`
+  }
+
+  const partial = `runtime.withArity(${JSON.stringify(label)}, ${holeParams.length}, (${holeParams.join(", ")}) => ${call})`
+  if (fixedParams.length === 0) {
+    return partial
+  }
+  return `((${fixedParams.join(", ")}) => ${partial})(${fixedValues.join(", ")})`
+}
+
+// 空欄呼び出しのエラー用ラベル: 固定引数は "…"、空欄は "_" で形を写す
+function holedLabel(expression: Extract<Expression, { kind: "call" }>): string {
+  const name = expression.callee.kind === "name" ? expression.callee.name : "this call"
+  const shape = expression.args.map((argument) => (argument.kind === "hole" ? "_" : "…"))
+  return [name, ...shape].join(" ")
 }
 
 function calleeLabel(callee: Expression): string {

@@ -15,12 +15,12 @@ describe("start", () => {
 
   test("rejects a non-function update at startup", () => {
     const canvas = { getContext: () => ({ fillRect: () => {} }) }
-    expect(() =>
-      start(canvas, { init: 0, update: 1, view: () => [] } as never),
-    ).toThrow('The program "update" must be a function')
-    expect(() =>
-      start(canvas, { init: 0, update: false, view: () => [] } as never),
-    ).toThrow('The program "update" must be a function')
+    expect(() => start(canvas, { init: 0, update: 1, view: () => [] } as never)).toThrow(
+      'The program "update" must be a function',
+    )
+    expect(() => start(canvas, { init: 0, update: false, view: () => [] } as never)).toThrow(
+      'The program "update" must be a function',
+    )
   })
 
   test("rejects a non-function view at startup", () => {
@@ -31,9 +31,9 @@ describe("start", () => {
   })
 
   test("rejects a canvas without a 2d context", () => {
-    expect(() =>
-      start({ getContext: () => null }, { init: 0, view: () => [] }),
-    ).toThrow("2d context is not available")
+    expect(() => start({ getContext: () => null }, { init: 0, view: () => [] })).toThrow(
+      "2d context is not available",
+    )
   })
 
   test("renders initially and updates on dispatch", () => {
@@ -545,6 +545,30 @@ describe("start", () => {
     // 赤いオーバーレイ (全面 fillRect) と、ピクセルフォントの 1px 矩形群
     expect(calls.some((call) => call === "fillRect:0,0,256,256")).toBe(true)
     expect(calls.filter((call) => call.endsWith(",1,1")).length).toBeGreaterThan(50)
+  })
+
+  test("translates a runaway recursion into a readable error naming the function", () => {
+    const context = {
+      canvas: { width: 256, height: 256 },
+      fillStyle: "",
+      fillRect: () => {},
+    }
+    const canvas = { getContext: () => context }
+
+    // コンパイル済みコードと同じ「_ プレフィックスのマングル名」を持つ暴走関数
+    function _spin(n: number): number {
+      return _spin(n + 1)
+    }
+
+    const runtime = start(canvas, {
+      init: 0,
+      update: () => _spin(0),
+      view: () => [],
+    })
+
+    expect(() => runtime.dispatch(ctor("Tick", 16))).toThrow(
+      '"spin" recursed too deeply — no clause stopped the recursion. Check that a base clause matches and the arguments move toward it',
+    )
   })
 
   test("wraps runtime error text without splitting Unicode characters", () => {

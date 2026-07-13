@@ -11,6 +11,7 @@ import {
   map,
   max,
   min,
+  not,
   range,
   round,
   textWidth,
@@ -21,13 +22,14 @@ describe("index exports", () => {
   test("exports language builtins individually", () => {
     expect(abs(-3)).toBe(3)
     expect(clamp(5, 0, 3)).toBe(3)
-    expect(contains(2, [1, 2, 3])).toBe(true)
+    expect(contains([1, 2, 3], 2)).toBe(true)
     expect(filter((n) => (n as number) > 1, [1, 2])).toEqual([2])
     expect(fold((a, b) => (a as number) + (b as number), 0, [1, 2])).toBe(3)
     expect(length([1, 2, 3])).toBe(3)
     expect(map((n) => (n as number) * 2, [1, 2])).toEqual([2, 4])
     expect(max(1, 2)).toBe(2)
     expect(min(1, 2)).toBe(1)
+    expect(not(true)).toBe(false)
     expect(range(1, 3)).toEqual([1, 2, 3])
     expect(round(1.6)).toBe(2)
     expect(textWidth("ab")).toBe(10)

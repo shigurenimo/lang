@@ -101,10 +101,10 @@ update (Down x y) m =
 
 update _ m = m
 
-clampX x r = if x - r < 0 then r else if x + r > 256 then 256 - r else x
-clampY y r = if y - r < 0 then r else if y + r > 256 then 256 - r else y
-flipX x r vx = if x - r < 0 then -vx else if x + r > 256 then -vx else vx
-flipY y r vy = if y - r < 0 then -vy else if y + r > 256 then -vy else vy
+clampX x r = clamp x r (256 - r)
+clampY y r = clamp y r (256 - r)
+flipX x r vx = if x - r < 0 or x + r > 256 then -vx else vx
+flipY y r vy = if y - r < 0 or y + r > 256 then -vy else vy
 
 view m =
   clear "#1a1a2e"
