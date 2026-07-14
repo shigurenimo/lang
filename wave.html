@@ -10,10 +10,10 @@
 
 screen = 128
 
-init = { t = 0 }
+init = { t: 0 }
 
 update (Tick dt) m =
-  { m with t = wrap (m.t + dt / 6) }
+  { m with t: wrap (m.t + dt / 6) }
 
 update _ m = m
 

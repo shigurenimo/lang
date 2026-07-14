@@ -59,7 +59,7 @@ export function show(value: unknown, seen = new WeakSet<object>()): string {
       }
 
       const fields = Object.entries(value)
-        .map(([name, field]) => `${name} = ${show(field, seen)}`)
+        .map(([name, field]) => `${name}: ${show(field, seen)}`)
         .join(", ")
       return fields === "" ? "{}" : `{ ${fields} }`
     } finally {

@@ -349,7 +349,7 @@ function parseRecord(state: State): Expression {
   }
 
   seen.add(first.value)
-  expectSymbol(state, "=")
+  expectFieldColon(state, first.value)
   const fields: RecordField[] = [{ name: first.value, value: parseIf(state) }]
   while (matchSymbol(state, ",")) {
     fields.push(parseRecordField(state, seen))
@@ -370,8 +370,17 @@ function parseRecordField(state: State, seen: Set<string>): RecordField {
     throw new CompileError(`The field "${token.value}" appears twice in this record`, token)
   }
   seen.add(token.value)
-  expectSymbol(state, "=")
+  expectFieldColon(state, token.value)
   return { name: token.value, value: parseIf(state) }
+}
+
+// フィールドは ":"。Elm や旧構文の癖の "=" は ":" へ誘導する
+function expectFieldColon(state: State, name: string) {
+  const token = peek(state)
+  if (token?.type === "symbol" && token.value === "=") {
+    throw new CompileError(`Record fields use ":", not "=" — write "${name}: ..."`, token)
+  }
+  expectSymbol(state, ":")
 }
 
 function startsExpression(token: Token | undefined) {
@@ -596,6 +605,9 @@ export function parseProgram(source: string): Program {
 
 function toRows(source: string): Row[] {
   const rows: Row[] = []
+  // 閉じていない開き括弧のスタック。空でない間は次の物理行を同じ論理行に
+  // 併合する — レコードとリストはこれで複数行に書ける (レイアウトは自由)
+  const open: (Token & { type: "symbol" })[] = []
 
   source
     .replace(/\r\n/g, "\n")
@@ -612,10 +624,33 @@ function toRows(source: string): Row[] {
       }
 
       const tokens = tokenize(text, line)
-      if (tokens.length > 0) {
+      if (tokens.length === 0) {
+        return
+      }
+
+      const joining = open.length > 0
+      for (const token of tokens) {
+        if (token.type !== "symbol") {
+          continue
+        }
+        if (token.value === "(" || token.value === "[" || token.value === "{") {
+          open.push(token)
+        } else if (token.value === ")" || token.value === "]" || token.value === "}") {
+          open.pop()
+        }
+      }
+
+      if (joining) {
+        rows[rows.length - 1]!.tokens.push(...tokens)
+      } else {
         rows.push({ line, indent: indentText.length, tokens })
       }
     })
+
+  const unclosed = open[0]
+  if (unclosed !== undefined) {
+    throw new CompileError(`This "${unclosed.value}" is never closed`, unclosed)
+  }
 
   return rows
 }
@@ -796,7 +831,8 @@ function fieldAssignmentMessage(name: string): string {
   return `Records are immutable — a field cannot be assigned. Bind a new name instead, like "next = { ${name} with ... }"`
 }
 
-// レコードの中の "=" を除いた、ブロック行としての "=" の位置
+// 波括弧の中を飛ばした、ブロック行としての "=" の位置。旧構文 { x = 1 } を
+// 含む行を束縛や「ローカル関数」と誤読せず、":" への誘導エラーまで運ぶ
 function topLevelEqualsIndex(tokens: Token[]): number {
   let depth = 0
   for (let i = 0; i < tokens.length; i += 1) {

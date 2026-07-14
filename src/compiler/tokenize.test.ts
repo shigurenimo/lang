@@ -7,18 +7,31 @@ const kinds = (source: string) => tokenize(source).map((token) => [token.type, t
 
 describe("tokenize", () => {
   test("tokenizes a record update expression", () => {
-    expect(kinds("{ m with x = m.x + 1 }")).toEqual([
+    expect(kinds("{ m with x: m.x + 1 }")).toEqual([
       ["symbol", "{"],
       ["identifier", "m"],
       ["keyword", "with"],
       ["identifier", "x"],
-      ["symbol", "="],
+      ["symbol", ":"],
       ["identifier", "m"],
       ["symbol", "."],
       ["identifier", "x"],
       ["symbol", "+"],
       ["number", 1],
       ["symbol", "}"],
+    ])
+  })
+
+  test('lexes "::" as one token, apart from the field ":"', () => {
+    expect(kinds("h :: t")).toEqual([
+      ["identifier", "h"],
+      ["symbol", "::"],
+      ["identifier", "t"],
+    ])
+    expect(kinds("x: 1")).toEqual([
+      ["identifier", "x"],
+      ["symbol", ":"],
+      ["number", 1],
     ])
   })
 

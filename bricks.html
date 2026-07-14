@@ -11,23 +11,23 @@
 screen = 256
 
 # ボールの初期値はいつも同じ。レコードは不変なので使い回して安全
-newBall = { x = 128, y = 180, vx = 70, vy = -90 }
+newBall = { x: 128, y: 180, vx: 70, vy: -90 }
 
 freshGame =
-  { ball = newBall, pad = 104, dir = 0, bricks = wall 0 0, score = 0, lives = 3 }
+  { ball: newBall, pad: 104, dir: 0, bricks: wall 0 0, score: 0, lives: 3 }
 
 init = freshGame
 
 # 8列x5段のブロックの壁。列を進め、右端で次の段に折り返す再帰
 wall 8 row = if row is 4 then [] else wall 0 (row + 1)
-wall col row = { x = col * 30 + 9, y = row * 14 + 32, row = row } :: wall (col + 1) row
+wall col row = { x: col * 30 + 9, y: row * 14 + 32, row: row } :: wall (col + 1) row
 
-update (Press "left") m = { m with dir = -1 }
-update (Press "a") m = { m with dir = -1 }
-update (Press "right") m = { m with dir = 1 }
-update (Press "d") m = { m with dir = 1 }
+update (Press "left") m = { m with dir: -1 }
+update (Press "a") m = { m with dir: -1 }
+update (Press "right") m = { m with dir: 1 }
+update (Press "d") m = { m with dir: 1 }
 update (Press _) m = m
-update (Release _) m = { m with dir = 0 }
+update (Release _) m = { m with dir: 0 }
 update (Down _ _) m = if finished m then freshGame else m
 update (Tick dt) m = if finished m then m else step dt m
 
@@ -36,33 +36,33 @@ finished m = m.lives is 0 or length m.bricks is 0
 step dt m =
   pad = clamp (m.pad + m.dir * 170 * dt / 1000) 0 (screen - 48)
   ball = bounceWalls (fly dt m.ball)
-  if ball.y - 4 > screen then loseBall { m with pad = pad } else settle { m with pad = pad, ball = ball }
+  if ball.y - 4 > screen then loseBall { m with pad: pad } else settle { m with pad: pad, ball: ball }
 
-fly dt b = { b with x = b.x + b.vx * dt / 1000, y = b.y + b.vy * dt / 1000 }
+fly dt b = { b with x: b.x + b.vx * dt / 1000, y: b.y + b.vy * dt / 1000 }
 
 # 左右の壁と天井。向きごとに abs で反射するので、めり込んでも震えない
 bounceWalls b =
   vx = if b.x < 4 then abs b.vx else if b.x > 252 then -abs b.vx else b.vx
   vy = if b.y < 4 then abs b.vy else b.vy
-  { b with vx = vx, vy = vy }
+  { b with vx: vx, vy: vy }
 
-loseBall m = { m with lives = m.lives - 1, ball = newBall }
+loseBall m = { m with lives: m.lives - 1, ball: newBall }
 
 settle m =
   b = padBounce m.ball m.pad
   left = filter (outlives b _) m.bricks
   hit = length m.bricks - length left
-  { m with ball = if hit > 0 then flipY b else b, bricks = left, score = m.score + hit }
+  { m with ball: if hit > 0 then flipY b else b, bricks: left, score: m.score + hit }
 
 # パドルに当たったら上向きに反射し、当たった位置で角度をつける
 padBounce b pad =
-  if catches b pad then { b with vy = -abs b.vy, vx = clamp ((b.x - pad - 24) * 6) (-160) 160 } else b
+  if catches b pad then { b with vy: -abs b.vy, vx: clamp ((b.x - pad - 24) * 6) (-160) 160 } else b
 
 catches b pad =
   falling = b.vy > 0 and b.y + 4 >= 240 and b.y + 4 <= 248
   falling and pad <= b.x + 4 and b.x - 4 <= pad + 48
 
-flipY b = { b with vy = -b.vy }
+flipY b = { b with vy: -b.vy }
 
 # ボールに当たっていないブロックだけが生き残る
 outlives b k = not (hits b k)

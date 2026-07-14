@@ -40,7 +40,7 @@ describe("show", () => {
     expect(show(ctor("Tick", 16))).toBe("(Tick 16)")
     expect(show(ctor("Down", 10, 20))).toBe("(Down 10 20)")
     expect(show(ctor("Ready"))).toBe("Ready")
-    expect(show({ x: 1, y: "a" })).toBe('{ x = 1, y = "a" }')
+    expect(show({ x: 1, y: "a" })).toBe('{ x: 1, y: "a" }')
     expect(show({})).toBe("{}")
     expect(show([1, 2])).toBe("[1, 2]")
 
@@ -54,7 +54,7 @@ describe("show", () => {
     const list: unknown[] = []
     list.push(list)
 
-    expect(show(record)).toBe("{ x = 1, self = <cycle> }")
+    expect(show(record)).toBe("{ x: 1, self: <cycle> }")
     expect(show(list)).toBe("[<cycle>]")
   })
 })
@@ -62,13 +62,13 @@ describe("show", () => {
 describe("noMatch", () => {
   test("throws a readable error with a catch-all hint", () => {
     expect(() => noMatch("update", [ctor("Down", 1, 2), { x: 0 }])).toThrow(
-      'No pattern of "update" matched: (Down 1 2), { x = 0 }',
+      'No pattern of "update" matched: (Down 1 2), { x: 0 }',
     )
   })
 
   test("suggests a final clause with one wildcard per argument", () => {
     expect(() => noMatch("update", [ctor("Down", 1, 2), { x: 0 }])).toThrow(
-      'No pattern of "update" matched: (Down 1 2), { x = 0 } — add a final clause like "update _ _ = ..." to handle the rest',
+      'No pattern of "update" matched: (Down 1 2), { x: 0 } — add a final clause like "update _ _ = ..." to handle the rest',
     )
     expect(() => noMatch("half", [ctor("Odd", 3)])).toThrow(
       'No pattern of "half" matched: (Odd 3) — add a final clause like "half _ = ..." to handle the rest',
@@ -267,8 +267,8 @@ describe("toText", () => {
     expect(toText("hi")).toBe("hi")
     expect(toText(true)).toBe("true")
     expect(toText(ctor("Down", 1, 2))).toBe("(Down 1 2)")
-    expect(toText({ x: 1 })).toBe("{ x = 1 }")
-    expect(toText(cyclic)).toBe("{ self = <cycle> }")
+    expect(toText({ x: 1 })).toBe("{ x: 1 }")
+    expect(toText(cyclic)).toBe("{ self: <cycle> }")
     expect(() => toText(() => 1)).toThrow('"toText" cannot convert a function')
     expect(() => toText([() => 1])).toThrow('"toText" cannot convert a function')
     expect(() => toText({ f: () => 1 })).toThrow('"toText" cannot convert a function')

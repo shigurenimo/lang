@@ -11,7 +11,11 @@
 screen = 256
 
 freshGame =
-  { ball = { x = 128, y = 64, vx = 90, vy = 104 }, paddle = 100, score = 0, lives = 3 }
+  { ball: { x: 128, y: 64, vx: 90, vy: 104 }
+  , paddle: 100
+  , score: 0
+  , lives: 3
+  }
 
 init = freshGame
 
@@ -19,28 +23,28 @@ update (Tick dt) m =
   step (moveBall m.ball dt) m
 
 update (Down x _) m =
-  if m.lives < 1 then freshGame else { m with paddle = clamp (x - 28) 0 200 }
+  if m.lives < 1 then freshGame else { m with paddle: clamp (x - 28) 0 200 }
 
 update _ m = m
 
 step b m =
-  if m.lives < 1 then m else if b.y > 236 then serve (missOrHit b m) else { m with ball = bounce b }
+  if m.lives < 1 then m else if b.y > 236 then serve (missOrHit b m) else { m with ball: bounce b }
 
 missOrHit b m =
-  if onPaddle b m.paddle then { m with score = m.score + 1, ball = reflect b } else { m with lives = m.lives - 1, ball = b }
+  if onPaddle b m.paddle then { m with score: m.score + 1, ball: reflect b } else { m with lives: m.lives - 1, ball: b }
 
 onPaddle b paddle = paddle <= b.x and b.x <= paddle + 56
 
-reflect b = { b with vy = -abs b.vy, y = 234 }
+reflect b = { b with vy: -abs b.vy, y: 234 }
 
 serve m =
-  if m.ball.vy < 0 then m else { m with ball = { x = 128, y = 64, vx = 90, vy = 104 } }
+  if m.ball.vy < 0 then m else { m with ball: { x: 128, y: 64, vx: 90, vy: 104 } }
 
 moveBall b dt =
-  { b with x = b.x + b.vx * dt / 1000, y = b.y + b.vy * dt / 1000 }
+  { b with x: b.x + b.vx * dt / 1000, y: b.y + b.vy * dt / 1000 }
 
 bounce b =
-  { b with vx = flipLow (flipHigh b.vx b.x 256) b.x, vy = flipLow (flipHigh b.vy b.y 256) b.y }
+  { b with vx: flipLow (flipHigh b.vx b.x 256) b.x, vy: flipLow (flipHigh b.vy b.y 256) b.y }
 
 flipHigh v pos limit = if pos > limit then -abs v else v
 flipLow v pos = if pos < 0 then abs v else v

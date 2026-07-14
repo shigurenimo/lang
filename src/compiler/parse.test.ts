@@ -200,7 +200,7 @@ describe("parseExpression", () => {
       condition: { kind: "binary", operator: "is" },
     })
 
-    expect(parseExpression("{ x = 1, y = 2 }")).toMatchObject({
+    expect(parseExpression("{ x: 1, y: 2 }")).toMatchObject({
       kind: "record",
       fields: [
         { name: "x", value: { kind: "number", value: 1 } },
@@ -208,13 +208,13 @@ describe("parseExpression", () => {
       ],
     })
 
-    expect(parseExpression("{ m with x = 1 }")).toMatchObject({
+    expect(parseExpression("{ m with x: 1 }")).toMatchObject({
       kind: "update",
       base: { kind: "name", name: "m" },
       fields: [{ name: "x", value: { kind: "number", value: 1 } }],
     })
 
-    expect(parseExpression("{ m.p with x = 2 }")).toMatchObject({
+    expect(parseExpression("{ m.p with x: 2 }")).toMatchObject({
       kind: "update",
       base: {
         kind: "field",
@@ -235,15 +235,15 @@ describe("parseExpression", () => {
   })
 
   test("rejects __proto__ as a field name", () => {
-    expect(() => parseExpression("{ __proto__ = 1 }")).toThrow("__proto__")
-    expect(() => parseExpression("{ m with __proto__ = 1 }")).toThrow("__proto__")
+    expect(() => parseExpression("{ __proto__: 1 }")).toThrow("__proto__")
+    expect(() => parseExpression("{ m with __proto__: 1 }")).toThrow("__proto__")
     expect(() => parseExpression("m.__proto__")).toThrow("__proto__")
   })
 
   test("describes unexpected input", () => {
     expect(() => parseExpression("f x )")).toThrow('Expected the line to end but found ")"')
     expect(() => parseExpression("f (")).toThrow("Expected an expression but the line ended")
-    expect(() => parseExpression("{ x = }")).toThrow('Expected an expression but found "}"')
+    expect(() => parseExpression("{ x: }")).toThrow('Expected an expression but found "}"')
   })
 })
 
@@ -371,13 +371,13 @@ describe("parseProgram", () => {
   test("groups function clauses and turns an indented body into a sequence", () => {
     const source = `
 init =
-  { x = 80, y = 80 }
+  { x: 80, y: 80 }
 
 update (Tick dt) m =
-  { m with x = m.x + dt }
+  { m with x: m.x + dt }
 
 update (Down x y) m =
-  { m with x = x, y = y }
+  { m with x: x, y: y }
 
 view m =
   clear "#111"
@@ -539,7 +539,7 @@ double x = x * 2 # doubled
       'Unknown name "circl". Did you mean "circle"?',
     )
     expect(() => parseProgram("init = somethingElse")).toThrow('Unknown name "somethingElse"')
-    expect(() => parseProgram("f m = { q with x = 1 }")).toThrow('Unknown name "q"')
+    expect(() => parseProgram("f m = { q with x: 1 }")).toThrow('Unknown name "q"')
     expect(() => parseProgram("init = _")).toThrow(
       '"_" can only be a pattern or a blank argument in a call like "filter (onPad pad _) drops"',
     )
@@ -553,7 +553,7 @@ double x = x * 2 # doubled
 
     expect(() => parseProgram("v = _ + 1")).toThrow('"_" can only be a pattern or a blank')
     expect(() => parseProgram("v = [_]")).toThrow('"_" can only be a pattern or a blank')
-    expect(() => parseProgram("v = { x = _ }")).toThrow('"_" can only be a pattern or a blank')
+    expect(() => parseProgram("v = { x: _ }")).toThrow('"_" can only be a pattern or a blank')
     expect(() => parseProgram("f x = if _ then 1 else 2")).toThrow(
       '"_" can only be a pattern or a blank',
     )
@@ -564,7 +564,7 @@ double x = x * 2 # doubled
   })
 
   test("rejects random inside a value definition", () => {
-    expect(() => parseProgram("spot = { x = random 0 16 }")).toThrow(
+    expect(() => parseProgram("spot = { x: random 0 16 }")).toThrow(
       '"spot" is computed once — "random" here would freeze a single roll. Give "spot" a parameter to make it a function, or roll inside "update".',
     )
     expect(() => parseProgram("v =\n  r = random 0 9\n  r + 1")).toThrow('"v" is computed once')
@@ -612,23 +612,23 @@ double x = x * 2 # doubled
   })
 
   test("rejects a multi-expression body in update or init", () => {
-    expect(() => parseProgram("update (Tick dt) m =\n  circle 1 2 3\n  { m with x = 1 }")).toThrow(
+    expect(() => parseProgram("update (Tick dt) m =\n  circle 1 2 3\n  { m with x: 1 }")).toThrow(
       '"update" must return one next model, but its body is 2 expressions — a body of several expressions becomes a list, which only "view" wants. Bind intermediate lines like "name = ..."',
     )
-    expect(() => parseProgram('init =\n  clear "#000"\n  { x = 1 }')).toThrow(
+    expect(() => parseProgram('init =\n  clear "#000"\n  { x: 1 }')).toThrow(
       '"init" must be one starting model, but its body is 2 expressions',
     )
     // 矢印は2つ目の式の行を指す
     expect(() => parseProgram("update _ m =\n  m\n  m")).toThrow("Line 3")
     // 束縛 + 複数式も同じく止まる
     expect(() =>
-      parseProgram("update (Tick dt) m =\n  nx = m.x + 1\n  circle 1 2 3\n  { m with x = nx }"),
+      parseProgram("update (Tick dt) m =\n  nx = m.x + 1\n  circle 1 2 3\n  { m with x: nx }"),
     ).toThrow('"update" must return one next model')
   })
 
   test("allows single-result update bodies with or without bindings", () => {
-    const withBinding = "update (Tick dt) m =\n  nx = m.x + 1\n  { m with x = nx }"
-    expect(parseProgram(`init = { x = 1 }\n${withBinding}`).definitions).toHaveLength(2)
+    const withBinding = "update (Tick dt) m =\n  nx = m.x + 1\n  { m with x: nx }"
+    expect(parseProgram(`init = { x: 1 }\n${withBinding}`).definitions).toHaveLength(2)
     // view は今までどおり複数式がリストになる
     const view = 'view m =\n  clear "#000"\n  circle 1 2 3'
     expect(parseProgram(view).definitions).toHaveLength(1)
@@ -653,7 +653,7 @@ double x = x * 2 # doubled
     )
     expect(() => parseProgram('v = "hi" 1')).toThrow("Cannot call a string like a function")
     expect(() => parseProgram("v = true 1")).toThrow("Cannot call a boolean like a function")
-    expect(() => parseProgram("v = { x = 1 } 2")).toThrow("Cannot call a record like a function")
+    expect(() => parseProgram("v = { x: 1 } 2")).toThrow("Cannot call a record like a function")
     expect(() => parseProgram("v = (1 + 2) 3")).toThrow(
       "Cannot call the result of an operator like a function",
     )
@@ -667,13 +667,13 @@ double x = x * 2 # doubled
   })
 
   test("rejects a duplicate field in a record or an update", () => {
-    expect(() => parseProgram("r = { x = 1, x = 2 }")).toThrow(
+    expect(() => parseProgram("r = { x: 1, x: 2 }")).toThrow(
       'The field "x" appears twice in this record',
     )
-    expect(() => parseProgram("r = { x = 1 }\ns = { r with x = 2, x = 3 }")).toThrow(
+    expect(() => parseProgram("r = { x: 1 }\ns = { r with x: 2, x: 3 }")).toThrow(
       'The field "x" appears twice in this record',
     )
-    expect(parseProgram("r = { x = 1, y = 2 }").definitions).toHaveLength(1)
+    expect(parseProgram("r = { x: 1, y: 2 }").definitions).toHaveLength(1)
   })
 
   test("rejects a value that reaches a later value through a function", () => {
@@ -697,8 +697,8 @@ double x = x * 2 # doubled
 v = f 1
 f x =
   negative = -x
-  record = if true then { value = later } else { value = negative }
-  values = [{ record with value = later }.value]
+  record = if true then { value: later } else { value: negative }
+  values = [{ record with value: later }.value]
   values
   later
 later = 5
@@ -723,11 +723,9 @@ later = 5
   })
 
   test("updates a record through a field path", () => {
-    const program = parseProgram("m = { p = { x = 1 } }\nv = { m.p with x = 2 }")
+    const program = parseProgram("m = { p: { x: 1 } }\nv = { m.p with x: 2 }")
     expect(program.definitions).toHaveLength(2)
-    expect(() => parseProgram("m = { p = { x = 1 } }\nv = { m.p x = 2 }")).toThrow(
-      'Expected "with"',
-    )
+    expect(() => parseProgram("m = { p: { x: 1 } }\nv = { m.p x = 2 }")).toThrow('Expected "with"')
   })
 
   test("shows the offending line with a caret", () => {
@@ -744,5 +742,53 @@ later = 5
         ].join("\n"),
       )
     }
+  })
+})
+
+describe("multi-line records and lists", () => {
+  test("joins lines while a bracket is open, so records span lines freely", () => {
+    const source = ["init =", "  { x: 0", "  , y: 3", "  }"].join("\n")
+    expect(parseProgram(source).definitions[0]).toMatchObject({
+      kind: "value",
+      name: "init",
+      body: { kind: "record", fields: [{ name: "x" }, { name: "y" }] },
+    })
+  })
+
+  test("joins updates, lists, and binding values across lines", () => {
+    const source = [
+      "nums =",
+      "  [ 1",
+      "  , 2",
+      "  ]",
+      "grow m =",
+      "  next = { m with x: m.x + 1",
+      "         , y: m.y",
+      "         }",
+      "  next",
+    ].join("\n")
+    expect(parseProgram(source).definitions).toHaveLength(2)
+  })
+
+  test("reports an unclosed bracket at its opening position", () => {
+    expect(() => parseProgram("r = { x: 1")).toThrow('This "{" is never closed')
+    expect(() => parseProgram("v = [1, 2")).toThrow('This "[" is never closed')
+    expect(() => parseProgram("f x = (x + 1")).toThrow('This "(" is never closed')
+
+    try {
+      parseProgram("init =\n  { x: 1\n  , y: 2")
+      throw new Error("expected a CompileError")
+    } catch (error) {
+      expect((error as Error).message).toContain('Line 2: This "{" is never closed')
+    }
+  })
+
+  test('guides record fields written with "=" to ":"', () => {
+    expect(() => parseProgram("r = { x = 1 }")).toThrow(
+      'Record fields use ":", not "=" — write "x: ..."',
+    )
+    expect(() => parseProgram("r = { x: 1 }\ns = { r with y = 2 }")).toThrow(
+      'Record fields use ":", not "=" — write "y: ..."',
+    )
   })
 })

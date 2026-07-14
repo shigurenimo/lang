@@ -126,7 +126,7 @@ describe("eq", () => {
 describe("field", () => {
   test("reads existing fields and rejects everything else", () => {
     expect(field({ x: 1 }, "x")).toBe(1)
-    expect(() => field({ x: 1 }, "y")).toThrow('The record { x = 1 } has no field "y"')
+    expect(() => field({ x: 1 }, "y")).toThrow('The record { x: 1 } has no field "y"')
     expect(() => field(5, "x")).toThrow('Cannot read field "x" of 5')
     expect(() => field(ctor("Tick", 1), "x")).toThrow('Cannot read field "x" of (Tick 1)')
   })
@@ -135,7 +135,7 @@ describe("field", () => {
 describe("update", () => {
   test("replaces existing fields and rejects new or invalid ones", () => {
     expect(update({ x: 1, y: 2 }, { x: 9 })).toEqual({ x: 9, y: 2 })
-    expect(() => update({ x: 1 }, { q: 1 })).toThrow('The record { x = 1 } has no field "q"')
+    expect(() => update({ x: 1 }, { q: 1 })).toThrow('The record { x: 1 } has no field "q"')
     expect(() => update(5, { x: 1 })).toThrow("Cannot update fields of 5")
   })
 })

@@ -7,20 +7,20 @@ import { evaluate } from "./compile"
 
 describe("records", () => {
   test("rejects reading or updating missing fields", () => {
-    const program = evaluate("getY m = m.y\nsetQ m = { m with q = 1 }")
+    const program = evaluate("getY m = m.y\nsetQ m = { m with q: 1 }")
     const getY = program.getY as (m: unknown) => unknown
     const setQ = program.setQ as (m: unknown) => unknown
     expect(getY({ y: 3 })).toBe(3)
-    expect(() => getY({ x: 1 })).toThrow('The record { x = 1 } has no field "y"')
+    expect(() => getY({ x: 1 })).toThrow('The record { x: 1 } has no field "y"')
     expect(() => getY(5)).toThrow('Cannot read field "y" of 5')
-    expect(() => setQ({ x: 1 })).toThrow('The record { x = 1 } has no field "q"')
+    expect(() => setQ({ x: 1 })).toThrow('The record { x: 1 } has no field "q"')
   })
 
   test("updates a record through a field path", () => {
-    const flat = evaluate("m = { p = { x = 1 } }\nv = { m.p with x = 2 }")
+    const flat = evaluate("m = { p: { x: 1 } }\nv = { m.p with x: 2 }")
     expect(flat.v).toEqual({ x: 2 })
 
-    const nested = evaluate("m = { p = { x = 1 } }\nv = { m with p = { m.p with x = 2 } }")
+    const nested = evaluate("m = { p: { x: 1 } }\nv = { m with p: { m.p with x: 2 } }")
     expect(nested.v).toEqual({ p: { x: 2 } })
   })
 })
@@ -70,13 +70,13 @@ describe("lists", () => {
 
 describe("toText", () => {
   test("converts values to text and is arity-checked like any builtin", () => {
-    const program = evaluate('color n = "rgb(" + toText n + ", 80, 120)"\nsame = toText { x = 1 }')
+    const program = evaluate('color n = "rgb(" + toText n + ", 80, 120)"\nsame = toText { x: 1 }')
     expect((program.color as (n: number) => string)(200)).toBe("rgb(200, 80, 120)")
-    expect(program.same).toBe("{ x = 1 }")
+    expect(program.same).toBe("{ x: 1 }")
 
     expect(() => evaluate("bad = toText 1 2")).toThrow('"toText" takes 1 argument, but got 2')
     expect(() => evaluate("bad = toText [toText]")).toThrow('"toText" cannot convert a function')
-    expect(() => evaluate("bad = toText { f = toText }")).toThrow(
+    expect(() => evaluate("bad = toText { f: toText }")).toThrow(
       '"toText" cannot convert a function',
     )
     expect(() => evaluate("toText x = x")).toThrow(

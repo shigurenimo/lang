@@ -14,7 +14,7 @@ describe("renderCommands", () => {
     // "kind" は普通のフィールド名なので、形だけならレコードで偽造できて
     // しまう。ビルトインの焼き印がないものは検証済みとは見なさない
     expect(() => renderCommands({}, [{ kind: "clear", color: "red" } as never])).toThrow(
-      '"view" must return draw commands, but got { kind = "clear", color = "red" }',
+      '"view" must return draw commands, but got { kind: "clear", color: "red" }',
     )
   })
 

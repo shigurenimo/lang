@@ -11,7 +11,7 @@
 screen = 256
 
 freshGame =
-  { drops = [], pad = 112, timer = 0, score = 0, missed = 0 }
+  { drops: [], pad: 112, timer: 0, score: 0, missed: 0 }
 
 init = freshGame
 
@@ -20,7 +20,7 @@ update (Tick dt) m =
 
 # ゲームオーバー中のクリックはリスタート
 update (Down x _) m =
-  if m.missed > 4 then freshGame else { m with pad = clamp (x - 16) 0 (screen - 32) }
+  if m.missed > 4 then freshGame else { m with pad: clamp (x - 16) 0 (screen - 32) }
 
 update _ m = m
 
@@ -30,17 +30,21 @@ step dt m =
   fallen = filter landed moved
   caught = length (filter (onPad m.pad _) fallen)
   lost = length fallen - caught
-  ticked = { m with drops = filter airborne moved, score = m.score + caught, missed = m.missed + lost, timer = m.timer + dt }
+  ticked = { m with drops: filter airborne moved
+           , score: m.score + caught
+           , missed: m.missed + lost
+           , timer: m.timer + dt
+           }
   if ticked.timer > 600 then spawn ticked else ticked
 
 spawn m =
-  { m with drops = newDrop 0 :: m.drops, timer = 0 }
+  { m with drops: newDrop 0 :: m.drops, timer: 0 }
 
 # 引数なしの値は一度だけ計算されて乱数が凍結されるので、ダミー引数で関数にする
 newDrop _ =
-  { x = floor (random 0 31) * 8, y = -8, v = 60 + floor (random 0 5) * 18 }
+  { x: floor (random 0 31) * 8, y: -8, v: 60 + floor (random 0 5) * 18 }
 
-glide dt d = { d with y = d.y + d.v * dt / 1000 }
+glide dt d = { d with y: d.y + d.v * dt / 1000 }
 landed d = d.y >= 232
 airborne d = not (landed d)
 onPad pad d = pad <= d.x + 8 and d.x <= pad + 32

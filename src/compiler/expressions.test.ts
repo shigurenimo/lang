@@ -80,19 +80,19 @@ describe("booleans", () => {
 
 describe("is and is not", () => {
   test("compares records structurally with is", () => {
-    const program = evaluate("same = { x = 1, y = 2 } is { y = 2, x = 1 }")
+    const program = evaluate("same = { x: 1, y: 2 } is { y: 2, x: 1 }")
     expect(program.same).toBe(true)
     expect(() => evaluate("bad = [1, toText] is [2, toText]")).toThrow(
       '"is" cannot compare functions',
     )
-    expect(() => evaluate("bad = { x = 1, f = toText } is { x = 2, f = toText }")).toThrow(
+    expect(() => evaluate("bad = { x: 1, f: toText } is { x: 2, f: toText }")).toThrow(
       '"is" cannot compare functions',
     )
   })
 
   test("is not is structural inequality, and not still negates a parenthesized value", () => {
     const program = evaluate(
-      ["different = 1 is not 2\nsame = { x = 1 } is not { x = 1 }", "flip b = b is (not b)"].join(
+      ["different = 1 is not 2\nsame = { x: 1 } is not { x: 1 }", "flip b = b is (not b)"].join(
         "\n",
       ),
     )

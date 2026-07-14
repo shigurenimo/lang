@@ -118,7 +118,7 @@ describe("calling a non-function", () => {
     }
     expect(() => throughValue.g(1)).toThrow('Cannot call "v" like a function — it is 5')
 
-    const throughField = evaluate("r = { f = 1 }\ng x = r.f x") as {
+    const throughField = evaluate("r = { f: 1 }\ng x = r.f x") as {
       g: (x: number) => unknown
     }
     expect(() => throughField.g(1)).toThrow('Cannot call "f" like a function — it is 1')

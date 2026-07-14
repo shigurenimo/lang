@@ -12,7 +12,14 @@
 screen = 128
 
 freshGame =
-  { body = [{ x = 8, y = 8 }, { x = 7, y = 8 }, { x = 6, y = 8 }], dir = { dx = 1, dy = 0 }, pending = { dx = 1, dy = 0 }, food = { x = 12, y = 8 }, score = 0, dead = false, timer = 0 }
+  { body: [{ x: 8, y: 8 }, { x: 7, y: 8 }, { x: 6, y: 8 }]
+  , dir: { dx: 1, dy: 0 }
+  , pending: { dx: 1, dy: 0 }
+  , food: { x: 12, y: 8 }
+  , score: 0
+  , dead: false
+  , timer: 0
+  }
 
 init = freshGame
 
@@ -32,27 +39,33 @@ update (Down _ _) m = if m.dead then freshGame else m
 update (Tick dt) m = if m.dead then m else tickAlive dt m
 
 turn m dx dy =
-  nd = { dx = dx, dy = dy }
-  opp = { dx = -m.dir.dx, dy = -m.dir.dy }
-  if nd is opp then m else { m with pending = nd }
+  nd = { dx: dx, dy: dy }
+  opp = { dx: -m.dir.dx, dy: -m.dir.dy }
+  if nd is opp then m else { m with pending: nd }
 
 tickAlive dt m =
   t = m.timer + dt
-  if t < 140 then { m with timer = t } else stepGame m
+  if t < 140 then { m with timer: t } else stepGame m
 
 stepGame m =
   d = m.pending
   h = headOf m.body
-  nh = { x = (h.x + d.dx) mod 16, y = (h.y + d.dy) mod 16 }
+  nh = { x: (h.x + d.dx) mod 16, y: (h.y + d.dy) mod 16 }
   eats = nh is m.food
   grown = nh :: m.body
   newBody = if eats then grown else dropLast grown
-  if tailOf newBody contains nh then { m with dead = true, dir = d } else advance m d newBody eats
+  if tailOf newBody contains nh then { m with dead: true, dir: d } else advance m d newBody eats
 
 advance m d newBody eats =
   newFood = if eats then spawnFood newBody else m.food
   newScore = if eats then m.score + 1 else m.score
-  { m with body = newBody, dir = d, pending = d, food = newFood, score = newScore, timer = 0 }
+  { m with body: newBody
+  , dir: d
+  , pending: d
+  , food: newFood
+  , score: newScore
+  , timer: 0
+  }
 
 # 蛇の体に重ならない空きセルを探す。試行を使い切ったらそのまま置く
 spawnFood body = tryFood body 30
@@ -64,7 +77,7 @@ tryFood body n =
 
 # 引数なしの値だとトップレベル const として一度だけ評価され、random が固定
 # されてしまう。ダミー引数を取って関数にし、呼び出すたびに再評価させる
-randomCell _ = { x = floor (random 0 16), y = floor (random 0 16) }
+randomCell _ = { x: floor (random 0 16), y: floor (random 0 16) }
 
 headOf (c :: rest) = c
 tailOf (c :: rest) = rest

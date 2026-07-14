@@ -8,13 +8,13 @@ import { compile, evaluate, evaluateFactory } from "./compile"
 
 const source = `
 init =
-  { x = 80, y = 80 }
+  { x: 80, y: 80 }
 
 update (Tick dt) m =
-  { m with x = m.x + dt }
+  { m with x: m.x + dt }
 
 update (Down x y) m =
-  { m with x = x, y = y }
+  { m with x: x, y: y }
 
 view m =
   clear "#111"
@@ -68,7 +68,7 @@ describe("evaluate", () => {
   })
 
   test("exports a user definition named __proto__ as an own property", () => {
-    const program = evaluate('__proto__ = { x = 1 }\nview m = clear "#000"')
+    const program = evaluate('__proto__ = { x: 1 }\nview m = clear "#000"')
     expect(Object.hasOwn(program, "__proto__")).toBe(true)
     expect(Object.getPrototypeOf(program)).toBe(Object.prototype)
     expect((program as Record<string, unknown>).__proto__).toEqual({ x: 1 })

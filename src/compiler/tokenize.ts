@@ -34,6 +34,7 @@ export type SymbolToken =
   | "["
   | "]"
   | "::"
+  | ":"
 
 type TokenPosition = {
   line: number
@@ -209,7 +210,7 @@ function readIdentifier(source: string, start: number) {
   return source.slice(start, index)
 }
 
-const symbols = new Set<string>("(){}[],.=+-*/<>".split(""))
+const symbols = new Set<string>("(){}[],.=+-*/<>:".split(""))
 
 function readSymbol(source: string, start: number): SymbolToken | null {
   // "==" と "!=" は言語には無いが、他言語の癖で書いたとき "is" へ誘導する

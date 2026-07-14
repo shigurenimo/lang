@@ -89,15 +89,19 @@
       <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"># a bouncing ball. click to launch it from the pointer.
 
 init =
-  { x = 128, y = 128, vx = 80, vy = 52, r = 12 }
+  { x: 128, y: 128, vx: 80, vy: 52, r: 12 }
 
 update (Tick dt) m =
   nx = m.x + m.vx * dt / 1000
   ny = m.y + m.vy * dt / 1000
-  { m with x = clampX nx m.r, y = clampY ny m.r, vx = flipX nx m.r m.vx, vy = flipY ny m.r m.vy }
+  { m with x: clampX nx m.r
+  , y: clampY ny m.r
+  , vx: flipX nx m.r m.vx
+  , vy: flipY ny m.r m.vy
+  }
 
 update (Down x y) m =
-  { m with x = x, y = y, vx = 130, vy = 96 }
+  { m with x: x, y: y, vx: 130, vy: 96 }
 
 update _ m = m
 

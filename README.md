@@ -12,13 +12,13 @@ runtime — is small enough to read in an afternoon.
 
 ```
 init =
-  { x = 200, y = 200, vx = 120 }
+  { x: 200, y: 200, vx: 120 }
 
 update (Tick dt) m =
-  { m with x = m.x + m.vx * dt / 1000 }
+  { m with x: m.x + m.vx * dt / 1000 }
 
 update (Down x y) m =
-  { m with x = x, y = y }
+  { m with x: x, y: y }
 
 view m =
   clear "#1a1a2e"
@@ -34,7 +34,7 @@ view m =
 - [demo.html](demo.html) — a bouncing ball you can relaunch by clicking.
 - [paddle.html](paddle.html) — a paddle game: click to move the paddle and
   keep the ball in the air. Shows `abs` / `clamp` for the physics, nested
-  record updates (`{ m with ball = … }`), the bitmap-font scoreboard, life
+  record updates (`{ m with ball: … }`), the bitmap-font scoreboard, life
   pips, and a pixel skull with click-to-restart on game over.
 - [catch.html](catch.html) — a retro 256x256 pixel game: falling blocks spawn
   into a list, `map (glide dt _)` moves them, `filter` splits the landed
@@ -75,7 +75,7 @@ Two rules drive everything:
    it.
 3. **Reads aloud.** Where a word and a symbol compete, the word wins if the
    line then reads like English: `if … then … else`, `and`, `or`, `not`,
-   `is`, `is not`, `list contains value`, `a mod b`, `{ m with x = 1 }`.
+   `is`, `is not`, `list contains value`, `a mod b`, `{ m with x: 1 }`.
    Arithmetic stays symbolic — math is already a notation. Writing `==`,
    `!=`, or a comparison `=` is not an unknown-symbol error but a pointer to
    the word this language uses.
@@ -121,7 +121,7 @@ proves it wrong.
   a surprise.
 
   A zero-argument definition is a *value*, computed once at startup — so
-  `spot = { x = random 0 16 }` would freeze a single roll forever. The
+  `spot = { x: random 0 16 }` would freeze a single roll forever. The
   language refuses to let that happen: a direct `random` call inside a value
   is a compile error, and an indirect one (through any helper, however deep)
   is stopped at load time by a runtime guard. Give the definition a parameter
@@ -135,9 +135,12 @@ proves it wrong.
   not a discipline asked of every program.
 - **No `let ... in`, no expression layout rules.** Locals are plain
   `name = expression` lines at the top of a block, and the last expression
-  is the result. Every line still parses on its own — the line-oriented
-  parser is the reason the whole compiler stays readable in an afternoon,
-  and no convenience is worth losing that.
+  is the result. The one layout liberty is inside brackets: while a `{`,
+  `[`, or `(` is open, the following physical lines join into the same
+  logical line, so a record or list can span lines in any layout (Elm's
+  leading-comma style works). Everything else stays line-oriented — that
+  is the reason the whole compiler stays readable in an afternoon, and no
+  convenience is worth losing it.
 - **No user-defined operators.** The infix words (`and`, `or`, `is`,
   `is not`, `contains`, `mod`) are grammar, promoted one at a time. A
   program cannot mint its own: calls are juxtaposition (`f x y`), so letting
@@ -170,9 +173,9 @@ Mistakes that JavaScript would let through are errors here:
 | `1 and true` | `"and" expects true or false, but got 1` |
 | `not 5` | `"not" expects true or false, but got 5` |
 | `"a" <= 1` | `"<=" expects numbers, but got "a"` |
-| `m.speling` | `The record { x = 1 } has no field "speling"` |
-| `{ m with q = 1 }` (no `q`) | `The record { x = 1 } has no field "q"` |
-| `update (Tick dt) m` on a click | `No pattern of "update" matched: (Down 10 20), { x = 200 } — add a final clause like "update _ _ = ..." to handle the rest` |
+| `m.speling` | `The record { x: 1 } has no field "speling"` |
+| `{ m with q: 1 }` (no `q`) | `The record { x: 1 } has no field "q"` |
+| `update (Tick dt) m` on a click | `No pattern of "update" matched: (Down 10 20), { x: 200 } — add a final clause like "update _ _ = ..." to handle the rest` |
 | `f -1` (meaning `f (-1)`) | `"-" expects numbers, but got <function> — if you meant a negative argument, write the call like f (-1)` |
 | `1 :: 2` | `"::" expects a list on the right, but got 2` |
 | `circle 10 10 (-3)` | `"circle" expects a size of 0 or more, but got -3` |
@@ -184,7 +187,7 @@ Mistakes that JavaScript would let through are errors here:
 | `toText [toText]` | `"toText" cannot convert a function` |
 | `screen = 100` | `"screen" must be 64, 128, or 256, but got 100` |
 | `f 1 = 1` then `f 1 = 2` | `This clause of "f" can never match — the clause on line 1 already covers it` |
-| `spot = { x = random 0 16 }` | `"spot" is computed once — "random" here would freeze a single roll. Give "spot" a parameter to make it a function, or roll inside "update".` |
+| `spot = { x: random 0 16 }` | `"spot" is computed once — "random" here would freeze a single roll. Give "spot" a parameter to make it a function, or roll inside "update".` |
 | `double 1 2` | `"double" takes 1 argument, but got 2` |
 | `v = _ + 1` | `"_" can only be a pattern or a blank argument in a call like "filter (onPad pad _) drops"` |
 | `(onPad pad _) a b` | `"onPad … _" takes 1 argument, but got 2` |
@@ -194,7 +197,9 @@ Mistakes that JavaScript would let through are errors here:
 | `sqrt (-1)` | `"sqrt" expects 0 or more, but got -1` |
 | `random 5 1` | `"random" needs low <= high, but got 5 and 1` |
 | `sprite ["Xo"] 0 0` | `"sprite" rows may only contain "X", "." or spaces, but got "o"` |
-| `{ x = 1, x = 2 }` | `The field "x" appears twice in this record` |
+| `{ x: 1, x: 2 }` | `The field "x" appears twice in this record` |
+| `{ x = 1 }` | `Record fields use ":", not "=" — write "x: ..."` |
+| `{ x: 1` (no `}`) | `This "{" is never closed` |
 | `[1, 2] 3` | `Cannot call a list like a function` |
 | `v = 5` then `g x = v x` | `Cannot call "v" like a function — it is 5` (at the call) |
 | `view = 1` | `The program "view" must be a function` |
@@ -207,11 +212,11 @@ Mistakes that JavaScript would let through are errors here:
 | `chase x = chase (x + 1)` runs | `"chase" recursed too deeply — no clause stopped the recursion. Check that a base clause matches and the arguments move toward it` |
 | `range 0 1000000` | `"range" cannot create more than 1000000 items, but got 0 to 1000000` |
 | `range 9007199254740992 9007199254740994` | `"range" cannot step by 1 from 9007199254740992` |
-| `view` returns `{ kind = "clear" }` | `"view" must return draw commands, but got { kind = "clear" }` — only commands built by `clear`/`circle`/… count, a record that merely looks like one is refused |
+| `view` returns `{ kind: "clear" }` | `"view" must return draw commands, but got { kind: "clear" }` — only commands built by `clear`/`circle`/… count, a record that merely looks like one is refused |
 | `v = f 1` before `w = 5`, where `f` uses `w` | `"f" uses "w" (line 3), which is not yet defined when "v" is computed — move "w" above "v"` |
 
 `is` compares records and constructor values structurally:
-`{ x = 1 } is { x = 1 }` is `true`, and `is not` is its negation.
+`{ x: 1 } is { x: 1 }` is `true`, and `is not` is its negation.
 
 ## Language tour
 
@@ -233,8 +238,8 @@ or constructors.
 fact 0 = 1
 fact n = n * fact (n - 1)
 
-bounce (Tick dt) m = { m with x = m.x + dt }
-bounce (Down x y) m = { m with x = x, y = y }
+bounce (Tick dt) m = { m with x: m.x + dt }
+bounce (Down x y) m = { m with x: x, y: y }
 ```
 
 **Local bindings.** In an indented body, lines of the form `name = expression`
@@ -247,21 +252,34 @@ functions are not supported; define them at the top level.
 update (Tick dt) m =
   nx = m.x + m.vx * dt / 1000
   ny = m.y + m.vy * dt / 1000
-  { m with x = clampX nx m.r, y = clampY ny m.r }
+  { m with x: clampX nx m.r, y: clampY ny m.r }
 ```
 
 **Constructors** are capitalized names and need no declaration: `Tick 16`,
 `Down 10 20`, `Ready`. They carry data and are taken apart by pattern
 matching.
 
-**Records** hold named fields. `{ r with … }` copies a record with some
-fields replaced (the fields must already exist). The base can be a field path,
-so you can update a nested record: `{ m.p with x = 2 }`.
+**Records** hold named fields, written `name: value` (`:` is the field mark;
+`=` only defines and binds). `{ r with … }` copies a record with some fields
+replaced (the fields must already exist). The base can be a field path, so you
+can update a nested record: `{ m.p with x: 2 }`.
 
 ```
-init = { x = 200, y = 200 }
-moved = { init with x = 100 }
+init = { x: 200, y: 200 }
+moved = { init with x: 100 }
 answer = init.x + init.y
+```
+
+While a bracket is open, lines join — a record or list that outgrows one
+line spans several, in any layout:
+
+```
+freshGame =
+  { ball: { x: 128, y: 64 }
+  , paddle: 100
+  , score: 0
+  , lives: 3
+  }
 ```
 
 **Lists** hold any number of values. `::` prepends (right-associative), and
